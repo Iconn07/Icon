@@ -1,0 +1,9 @@
+name: IconLab
+version: '${version}'
+main: dev.icon.lab.IconLab
+api-version: '1.21'
+description: Testserver-Gegenstueck zum Icon-Client (Freigabe und Auswertung).
+permissions:
+  iconlab.use:
+    description: Erlaubt die Freigabe geschuetzter Icon-Module.
+    default: op

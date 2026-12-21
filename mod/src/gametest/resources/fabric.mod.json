@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "id": "icon-gametest",
+  "version": "1.0.0",
+  "name": "Icon GameTests",
+  "environment": "client",
+  "entrypoints": {
+    "fabric-client-gametest": ["dev.icon.gametest.MenuGameTest"]
+  },
+  "depends": { "icon": "*" }
+}

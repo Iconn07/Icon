@@ -1,0 +1,26 @@
+plugins {
+	id 'java'
+}
+
+base { archivesName = 'iconlab' }
+
+repositories {
+	maven { name = 'PaperMC'; url = 'https://repo.papermc.io/repository/maven-public/' }
+	mavenCentral()
+}
+
+dependencies {
+	compileOnly "io.papermc.paper:paper-api:${paper_api_version}"
+}
+
+java {
+	toolchain.languageVersion = JavaLanguageVersion.of(21)
+}
+
+processResources {
+	def v = project.version
+	inputs.property 'version', v
+	filesMatching('plugin.yml') { expand 'version': v }
+}
+
+tasks.withType(JavaCompile).configureEach { options.release = 21; options.encoding = 'UTF-8' }
