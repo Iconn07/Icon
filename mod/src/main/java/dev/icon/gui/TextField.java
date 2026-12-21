@@ -17,6 +17,7 @@ final class TextField {
 	private Consumer<String> onSubmit = s -> {};
 	private Consumer<String> onChange = s -> {};
 	String hint = "";
+	Icons.Kind icon;
 
 	TextField(String placeholder, int maxLength) {
 		this.placeholder = placeholder;
@@ -43,20 +44,26 @@ final class TextField {
 	void render(Canvas c, double mx, double my) {
 		hover.set(inside(mx, my) ? 1 : 0);
 		float f = focus.get();
-		c.rect(x, y, w, h, Theme.R_CONTROL, Theme.mix(Theme.mix(Theme.CARD, Theme.CARD_HOVER, hover.get()), 0x24FFFFFF, f));
-		c.border(x, y, w, h, Theme.R_CONTROL, 1, Theme.mix(Theme.LINE, Theme.accentA(), f));
-		if (f > 0.01f) c.shadow(x, y, w, h, Theme.R_CONTROL, 8, Theme.alpha(Theme.accentA(), 0.25f * f));
+		float r = Math.min(h / 2, 12);
+		if (f > 0.01f) c.shadow(x, y, w, h, r, 10, Theme.alpha(Theme.accentA(), 0.3f * f));
+		c.rect(x, y, w, h, r, Theme.mix(Theme.mix(0x0DFFFFFF, 0x14FFFFFF, hover.get()), 0x1AFFFFFF, f));
+		c.borderGradientV(x, y, w, h, r, 1, Theme.mix(0x26FFFFFF, Theme.alpha(Theme.accentA(), 0.9f), f), Theme.mix(0x0AFFFFFF, Theme.alpha(Theme.accentB(), 0.6f), f));
 		float ty = y + (h - Fonts.BODY.lineHeight()) / 2;
-		c.scissor(x + 8, y, w - 16, h);
+		float pad = 10;
+		if (icon != null) {
+			Icons.draw(c, icon, x + 10, y + (h - 14) / 2, 14, Theme.mix(Theme.MUTED, Theme.TEXT, f));
+			pad = 30;
+		}
+		c.scissor(x + pad - 2, y, w - pad - 6, h);
 		if (text.isEmpty()) {
-			c.text(placeholder, x + 10, ty, Fonts.BODY, Theme.FAINT);
+			c.text(placeholder, x + pad, ty, Fonts.BODY, Theme.FAINT);
 		} else {
 			float tw = c.width(text, Fonts.BODY);
-			float shift = Math.max(0, tw - (w - 24));
-			c.text(text, x + 10 - shift, ty, Fonts.BODY, Theme.TEXT);
+			float shift = Math.max(0, tw - (w - pad - 14));
+			c.text(text, x + pad - shift, ty, Fonts.BODY, Theme.TEXT);
 		}
 		if (focused && (System.currentTimeMillis() / 530) % 2 == 0) {
-			float cx = x + 10 + Math.min(c.width(text, Fonts.BODY), w - 24);
+			float cx = x + pad + Math.min(c.width(text, Fonts.BODY), w - pad - 14);
 			c.rect(cx, y + 8, 1.5f, h - 16, 0.75f, Theme.TEXT);
 		}
 		c.endScissor();

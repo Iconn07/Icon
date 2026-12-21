@@ -40,6 +40,7 @@ final class SettingsView {
 		final Anim open = new Anim(0, 220);
 		float hue = -1;
 		float[] segX, segW;
+		final Spring segPos = new Spring(380, 26), segWidth = new Spring(380, 26);
 	}
 
 	SettingsView(IconScreen screen) {
@@ -139,16 +140,19 @@ final class SettingsView {
 			total += widths[i];
 		}
 		float x0 = right - total - 4;
-		c.rect(x0, y + 3, total + 4, 24, 7, Theme.CARD);
+		c.rect(x0, y + 3, total + 4, 24, 8, 0x0FFFFFFF);
+		c.border(x0, y + 3, total + 4, 24, 8, 1, 0x0FFFFFFF);
 		float sx = x0 + 2, selX = 0, selW = 0;
 		for (int i = 0; i < opts.length; i++) {
 			if (opts[i] == m.get()) { selX = sx; selW = widths[i]; }
 			sx += widths[i];
 		}
-		if (st.seg.target() == -1) st.seg.snap(selX); else st.seg.set(selX);
-		if (st.open.target() <= 0) st.open.snap(selW);
-		st.open.set(selW);
-		c.gradientH(st.seg.get(), y + 5, st.open.get(), 20, 6, Theme.alpha(Theme.accentA(), 0.6f), Theme.alpha(Theme.accentB(), 0.6f));
+		st.segPos.set(selX);
+		st.segWidth.set(selW);
+		float stretch = Math.min(10, Math.abs(st.segPos.velocity()) * 0.015f);
+		float segX = st.segPos.get() - stretch / 2, segW = st.segWidth.get() + stretch;
+		c.shadow(segX, y + 6, segW, 20, 6, 8, Theme.alpha(Theme.accentA(), 0.35f));
+		c.gradientH(segX, y + 5, segW, 20, 6, Theme.alpha(Theme.accentA(), 0.6f), Theme.alpha(Theme.accentB(), 0.6f));
 		if (st.segX == null || st.segX.length != opts.length) { st.segX = new float[opts.length]; st.segW = new float[opts.length]; }
 		sx = x0 + 2;
 		for (int i = 0; i < opts.length; i++) {

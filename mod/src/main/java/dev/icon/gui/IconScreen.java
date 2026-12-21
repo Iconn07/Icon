@@ -12,9 +12,6 @@ import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
-import net.minecraft.world.item.Item;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
 import org.lwjgl.glfw.GLFW;
 
 /**
@@ -22,13 +19,13 @@ import org.lwjgl.glfw.GLFW;
  * Laesst sich an der Kopfzeile verschieben; Doppelklick dort setzt die Position zurueck.
  */
 public final class IconScreen extends Screen {
-	static final float W = 860, H = 520, SIDEBAR = 196, CONTENT_X = 220, PAD = 24, HEADER_H = 76;
-	private static final float NAV_Y = 60, NAV_H = 28, NAV_GAP = 2, SEARCH_W = 210;
+	static final float W = 860, H = 520, SIDEBAR = 200, CONTENT_X = 224, PAD = 24, HEADER_H = 84;
+	private static final float NAV_Y = 92, NAV_X = 14, NAV_GAP = 2, SECTION_GAP = 30, SEARCH_W = 220;
 	private static final long BANNER_MS = 3500;
 
 	enum Nav { MODULES, PROFILES, FRIENDS, MODS, CLIENT }
 
-	private record NavItem(Nav nav, Category category, String label, ItemStack icon) {}
+	private record NavItem(Nav nav, Category category, String label, Icons.Kind icon) {}
 
 	private static Category lastCategory;
 	private static Nav lastNav = Nav.MODULES;
@@ -42,9 +39,13 @@ public final class IconScreen extends Screen {
 	private final ClientPage clientPage = new ClientPage(this);
 	private final TextField search = new TextField("Suchen", 32);
 	private final Hovers hovers = new Hovers();
-	private final Anim open = new Anim(0, 220);
+	private final Anim open = new Anim(0, 200);
+	private final Spring openScale = new Spring(260, 20);
+	private final Spring pillY = new Spring(380, 26);
+	private final Spring pillH = new Spring(380, 26);
+	private final Ripples ripples = new Ripples();
+	private final long born = System.nanoTime();
 	private final Anim pageFade = new Anim(1, 200);
-	private final Anim navY = new Anim(-1, 200);
 	private final Anim bannerAnim = new Anim(0, 180);
 	private Nav nav;
 	private boolean closing;
@@ -58,43 +59,34 @@ public final class IconScreen extends Screen {
 	public IconScreen() {
 		super(Component.translatable("screen.icon.title"));
 		for (Category c : Category.values())
-			if (!Icon.modules().in(c).isEmpty()) navItems.add(new NavItem(Nav.MODULES, c, c.displayName(), new ItemStack(icon(c))));
-		navItems.add(new NavItem(Nav.PROFILES, null, "Profile", new ItemStack(Items.WRITABLE_BOOK)));
-		navItems.add(new NavItem(Nav.FRIENDS, null, "Freunde", new ItemStack(Items.PLAYER_HEAD)));
-		navItems.add(new NavItem(Nav.MODS, null, "Mods", new ItemStack(Items.CRAFTING_TABLE)));
-		navItems.add(new NavItem(Nav.CLIENT, null, "Einstellungen", new ItemStack(Items.COMPARATOR)));
+			if (!Icon.modules().in(c).isEmpty()) navItems.add(new NavItem(Nav.MODULES, c, c.displayName(), Icons.of(c)));
+		navItems.add(new NavItem(Nav.PROFILES, null, "Profile", Icons.Kind.PROFILES));
+		navItems.add(new NavItem(Nav.FRIENDS, null, "Freunde", Icons.Kind.FRIENDS));
+		navItems.add(new NavItem(Nav.MODS, null, "Mods", Icons.Kind.MODS));
+		navItems.add(new NavItem(Nav.CLIENT, null, "Einstellungen", Icons.Kind.SETTINGS));
 		Category first = navItems.getFirst().category();
 		Category start = lastCategory != null && !Icon.modules().in(lastCategory).isEmpty() ? lastCategory : first;
 		modulesPage = new ModulesPage(this, start);
 		nav = lastNav;
 		search.h = 30;
 		search.hint = "Strg+F";
+		search.icon = Icons.Kind.SEARCH;
 		search.onChange(this::onSearch);
 		offX = Icon.client().windowX();
 		offY = Icon.client().windowY();
 		open.set(1);
+		openScale.snap(0.92f);
+		openScale.set(1);
 		String problem = Icon.config().takeProblem();
 		if (problem != null) showBanner(problem);
-	}
-
-	private static Item icon(Category c) {
-		return switch (c) {
-			case MACE -> Items.MACE;
-			case ELYTRA -> Items.ELYTRA;
-			case TOTEM -> Items.TOTEM_OF_UNDYING;
-			case SPEAR -> Items.IRON_SPEAR;
-			case COMBAT -> Items.DIAMOND_SWORD;
-			case CRYSTAL -> Items.END_CRYSTAL;
-			case MOVEMENT -> Items.FEATHER;
-			case RENDER -> Items.ENDER_EYE;
-			case COSMETIC -> Items.PINK_DYE;
-			case HUD -> Items.COMPASS;
-		};
 	}
 
 	void setTooltip(String text) {
 		if (text != null && !text.isEmpty()) tooltip = text;
 	}
+
+	/** Klick-Welle in einem Feld (Design-Koordinaten). */
+	void ripple(double x, double y, float bx, float by, float bw, float bh) { ripples.add(x, y, bx, by, bw, bh); }
 
 	void showBanner(String text) {
 		banner = text;
@@ -153,7 +145,7 @@ public final class IconScreen extends Screen {
 	/** Mitte eines Eintrags der Seitenleiste (Design-Koordinaten), fuer Spieltests. */
 	public float[] navCenter(String label) {
 		for (int i = 0; i < navItems.size(); i++)
-			if (navItems.get(i).label().equals(label)) return new float[] {SIDEBAR / 2, navTop(i) + NAV_H / 2};
+			if (navItems.get(i).label().equals(label)) return new float[] {SIDEBAR / 2, navTop(i) + navH() / 2};
 		return null;
 	}
 
@@ -163,12 +155,24 @@ public final class IconScreen extends Screen {
 	/** Erste Mod mit Einstellungen: {id, x, y} in Design-Koordinaten, fuer Spieltests. */
 	public Object[] firstConfigurableMod() { return nav == Nav.MODS ? modsPage.firstConfigurable() : null; }
 
+	/** Mitte einer Farbvorlage (Design-Koordinaten), fuer Spieltests. */
+	public float[] presetCenter(String name) {
+		for (var p : ClientSettings.Preset.values()) if (p.displayName().equals(name)) return clientPage.presetCenter(p);
+		return null;
+	}
+
 	public boolean isClosing() { return closing; }
+
+	/** Hoehe eines Eintrags; schrumpft, falls viele Kategorien nicht anders passen. */
+	private float navH() {
+		float avail = H - 64 - NAV_Y - SECTION_GAP;
+		return Math.min(30, avail / navItems.size() - NAV_GAP);
+	}
 
 	private float navTop(int i) {
 		float sep = 0;
-		for (int j = 0; j < i; j++) if (navItems.get(j).nav() == Nav.MODULES && navItems.get(j + 1).nav() != Nav.MODULES) sep = 17;
-		return NAV_Y + i * (NAV_H + NAV_GAP) + sep;
+		for (int j = 0; j < i; j++) if (navItems.get(j).nav() == Nav.MODULES && navItems.get(j + 1).nav() != Nav.MODULES) sep = SECTION_GAP;
+		return NAV_Y + i * (navH() + NAV_GAP) + sep;
 	}
 
 	private int activeNav() {
@@ -187,14 +191,14 @@ public final class IconScreen extends Screen {
 			return;
 		}
 		float o = open.get();
-		if (Theme.glass() == ClientSettings.Glass.FULL && o > 0.5f) {
+		if (Theme.glass() == ClientSettings.Glass.FULL && o > 0.3f) {
 			try {
 				renderBlurredBackground(g);
 			} catch (IllegalStateException e) {
 				// Eine andere Mod hat in diesem Bild schon weichgezeichnet: dann ohne Unschaerfe.
 			}
 		}
-		g.fillGradient(0, 0, width, height, Theme.alpha(0xFF07050C, 0.35f * o), Theme.alpha(0xFF07050C, 0.55f * o));
+		g.fillGradient(0, 0, width, height, Theme.alpha(0xFF05040A, 0.30f * o), Theme.alpha(0xFF05040A, 0.55f * o));
 	}
 
 	@Override public void render(GuiGraphics g, int mouseXi, int mouseYi, float delta) {
@@ -210,8 +214,9 @@ public final class IconScreen extends Screen {
 		this.mouseX = mx;
 		this.mouseY = my;
 
-		// Einblenden: Deckkraft und Groesse 96 % -> 100 % um die Fenstermitte
-		float sc = 0.96f + 0.04f * o;
+		// Einblenden: Deckkraft und Feder-Skalierung um die Fenstermitte
+		if (closing) openScale.set(0.95f);
+		float sc = openScale.get();
 		float cx = (float) canvas.fromX(W / 2), cy = (float) canvas.fromY(H / 2);
 		g.pose().pushMatrix();
 		g.pose().translate(cx, cy);
@@ -219,72 +224,97 @@ public final class IconScreen extends Screen {
 		g.pose().translate(-cx, -cy);
 		canvas.begin(g);
 		canvas.alpha = o;
+		if (Theme.aurora() && Theme.glass() != ClientSettings.Glass.OFF) aurora(canvas);
 		frame(canvas);
 		sidebar(canvas, mx, my);
 		header(canvas, mx, my);
 		float pf = pageFade.get();
 		canvas.alpha = o * pf;
 		g.pose().pushMatrix();
-		g.pose().translate(0, (1 - pf) * 6);
-		page().render(canvas, CONTENT_X, HEADER_H, W - CONTENT_X - PAD, H - HEADER_H - PAD, mx, my - (1 - pf) * 6);
+		g.pose().translate(0, (1 - pf) * 8);
+		page().render(canvas, CONTENT_X, HEADER_H, W - CONTENT_X - PAD, H - HEADER_H - PAD, mx, my - (1 - pf) * 8);
 		g.pose().popMatrix();
 		canvas.alpha = o;
+		ripples.render(canvas);
 		banner(canvas);
 		if (tooltip != null && !dragging) tooltip(canvas, mx, my);
 		canvas.end();
 		g.pose().popMatrix();
 	}
 
+	/** Zwei weiche Farbflecken hinter dem Glas, die langsam wandern. */
+	private void aurora(Canvas c) {
+		float t = Anim.reduced() ? 0 : (System.nanoTime() - born) / 1e9f;
+		float r = 230;
+		float ax = W * 0.12f + (float) Math.sin(t * 0.21) * 70, ay = H * 0.18f + (float) Math.cos(t * 0.17) * 50;
+		float bx = W * 0.88f + (float) Math.cos(t * 0.19) * 70, by = H * 0.86f + (float) Math.sin(t * 0.23) * 50;
+		c.shadow(ax - r, ay - r, 2 * r, 2 * r, r, r * 0.9f, Theme.alpha(Theme.accentA(), 0.30f));
+		c.shadow(bx - r, by - r, 2 * r, 2 * r, r, r * 0.9f, Theme.alpha(Theme.accentB(), 0.24f));
+	}
+
 	private void frame(Canvas c) {
 		ClientSettings.Glass glass = Theme.glass();
-		float bgAlpha = switch (glass) {
-			case FULL -> 0.72f;
-			case REDUCED -> 0.88f;
-			case OFF -> 0.97f;
-		};
-		c.shadow(0, 10, W, H, Theme.R_WINDOW, 40, 0x90000000);
-		c.rect(0, 0, W, H, Theme.R_WINDOW, Theme.alpha(Theme.BG, bgAlpha));
+		c.shadow(0, 16, W, H, Theme.R_WINDOW + 4, 48, 0x99000000);
+		c.rect(0, 0, W, H, Theme.R_WINDOW + 4, Theme.alpha(Theme.tint(), Theme.windowAlpha()));
 		if (glass != ClientSettings.Glass.OFF) {
-			// Lichtkante: oben hell, unten schwach, dazu ein Hauch Akzent
-			c.corners(0, 0, W, H, Theme.R_WINDOW, Theme.alpha(Theme.accentA(), 0.07f), Theme.alpha(Theme.accentB(), 0.03f), 0x00000000, Theme.alpha(Theme.accentA(), 0.03f));
-			c.gradientV(0, 0, W, 90, Theme.R_WINDOW, 0x0EFFFFFF, 0x00FFFFFF);
-			c.borderGradientV(0, 0, W, H, Theme.R_WINDOW, 1, 0x40FFFFFF, 0x0DFFFFFF);
+			// Flüssiges Glas: Glanz oben, Lichtkante oben hell und unten schwach, innere zweite Kante
+			c.gradientV(0, 0, W, 140, Theme.R_WINDOW + 4, 0x12FFFFFF, 0x00FFFFFF);
+			c.corners(0, 0, W, H, Theme.R_WINDOW + 4, Theme.alpha(Theme.accentA(), 0.06f), 0x00000000, Theme.alpha(Theme.accentB(), 0.05f), 0x00000000);
+			c.borderGradientV(0, 0, W, H, Theme.R_WINDOW + 4, 1, 0x59FFFFFF, 0x0FFFFFFF);
+			c.borderGradientV(1, 1, W - 2, H - 2, Theme.R_WINDOW + 3, 1, 0x0FFFFFFF, 0x00FFFFFF);
 		} else {
-			c.border(0, 0, W, H, Theme.R_WINDOW, 1, Theme.LINE);
+			c.border(0, 0, W, H, Theme.R_WINDOW + 4, 1, Theme.LINE);
 		}
-		// Seitenleiste als schwebende Flaeche
-		c.rect(8, 8, SIDEBAR - 16, H - 16, 12, 0x08FFFFFF);
+		c.gradientV(SIDEBAR, 24, 1, H - 48, 0, 0x00FFFFFF, 0x14FFFFFF);
+		c.gradientV(SIDEBAR, H / 2, 1, H / 2 - 24, 0, 0x14FFFFFF, 0x00FFFFFF);
 	}
 
 	private void sidebar(Canvas c, double mx, double my) {
-		// Logo: Verlaufs-Punkt + Name
-		c.shadow(22, 22, 18, 18, 9, 8, Theme.alpha(Theme.accentA(), 0.5f));
-		c.gradientV(22, 22, 18, 18, 9, Theme.accentA(), Theme.accentB());
-		c.rect(28, 28, 6, 6, 3, 0xE6FFFFFF);
-		c.text("Icon", 48, 23, Fonts.TITLE, Theme.TEXT);
+		// Logo: leuchtende Kugel + Name
+		c.shadow(22, 24, 22, 22, 11, 12, Theme.alpha(Theme.accentA(), 0.6f));
+		c.gradientV(22, 24, 22, 22, 11, Theme.accentA(), Theme.accentB());
+		c.gradientV(25, 26, 16, 9, 5, 0x66FFFFFF, 0x00FFFFFF);
+		c.text("Icon", 54, 24, Fonts.TITLE, Theme.TEXT);
+		c.text("PvP-Training", 54, 40, Fonts.SMALL, Theme.FAINT);
 
+		float nh = navH();
+		int firstPage = -1;
+		for (int i = 0; i < navItems.size(); i++) if (navItems.get(i).nav() != Nav.MODULES) { firstPage = i; break; }
+		c.text("MODULE", NAV_X + 10, NAV_Y - 18, Fonts.SMALL, Theme.FAINT);
+		if (firstPage >= 0) c.text("ALLGEMEIN", NAV_X + 10, navTop(firstPage) - 18, Fonts.SMALL, Theme.FAINT);
+
+		// Flüssige Glas-Pille: gleitet per Feder und dehnt sich in der Bewegung
 		int active = activeNav();
 		if (active >= 0) {
-			float target = navTop(active);
-			if (navY.target() == -1) navY.snap(target);
-			navY.set(target);
-			float ay = navY.get();
-			c.gradientH(16, ay, SIDEBAR - 32, NAV_H, Theme.R_CONTROL, Theme.alpha(Theme.accentA(), 0.24f), Theme.alpha(Theme.accentB(), 0.10f));
-			c.rect(16, ay + 7, 3, NAV_H - 14, 1.5f, Theme.accentB());
+			pillY.set(navTop(active));
+			pillH.set(nh);
+			float py = pillY.get();
+			float stretch = Math.min(14, Math.abs(pillY.velocity()) * 0.02f);
+			float ph = nh + stretch, pyc = py - stretch / 2;
+			float pw = SIDEBAR - 2 * NAV_X;
+			c.shadow(NAV_X, pyc + 2, pw, ph, 12, 14, Theme.alpha(Theme.accentA(), 0.28f));
+			c.gradientH(NAV_X, pyc, pw, ph, 12, Theme.alpha(Theme.accentA(), 0.30f), Theme.alpha(Theme.accentB(), 0.12f));
+			c.gradientV(NAV_X, pyc, pw, ph, 12, 0x1AFFFFFF, 0x03FFFFFF);
+			c.borderGradientV(NAV_X, pyc, pw, ph, 12, 1, 0x4DFFFFFF, 0x0DFFFFFF);
 		}
 		for (int i = 0; i < navItems.size(); i++) {
 			NavItem n = navItems.get(i);
 			float y = navTop(i);
-			boolean hover = Controls.in(mx, my, 16, y, SIDEBAR - 32, NAV_H) && !dragging;
+			boolean hover = Controls.in(mx, my, NAV_X, y, SIDEBAR - 2 * NAV_X, nh) && !dragging;
 			float hv = hovers.get(n, hover);
-			if (hv > 0.01f && i != active) c.rect(16, y, SIDEBAR - 32, NAV_H, Theme.R_CONTROL, Theme.alpha(0x0FFFFFFF, hv));
-			if (i > 0 && n.nav() != Nav.MODULES && navItems.get(i - 1).nav() == Nav.MODULES)
-				c.rect(24, y - 10, SIDEBAR - 48, 1, 0, Theme.LINE);
-			c.item(n.icon(), 26, y + 6, 16);
-			c.text(n.label(), 52, y + (NAV_H - Fonts.BODY.lineHeight()) / 2, Fonts.BODY, i == active ? Theme.TEXT : Theme.mix(Theme.MUTED, Theme.TEXT, hv));
+			if (hv > 0.01f && i != active) c.rect(NAV_X, y, SIDEBAR - 2 * NAV_X, nh, 12, Theme.alpha(0x0DFFFFFF, hv));
+			int col = i == active ? Theme.TEXT : Theme.mix(Theme.MUTED, Theme.TEXT, hv);
+			Icons.draw(c, n.icon(), NAV_X + 12 + 2 * hv, y + (nh - 16) / 2, 16, col);
+			c.text(n.label(), NAV_X + 40 + 2 * hv, y + (nh - Fonts.BODY.lineHeight()) / 2, Fonts.BODY, col);
 		}
+
+		// Fuss: aktives Profil und Panik-Taste
+		float fy = H - 56;
+		Controls.glass(c, NAV_X, fy, SIDEBAR - 2 * NAV_X, 40, 12, 0);
+		c.rect(NAV_X + 12, fy + 16, 8, 8, 4, Theme.SUCCESS);
+		c.text(c.fit(Icon.config().active(), SIDEBAR - 2 * NAV_X - 40, Fonts.LABEL), NAV_X + 28, fy + 7, Fonts.LABEL, Theme.TEXT);
 		String panic = "Alles aus: " + Keybinds.panic.getTranslatedKeyMessage().getString();
-		c.text(c.fit(panic, SIDEBAR - 48, Fonts.SMALL), 24, H - 36, Fonts.SMALL, Theme.FAINT);
+		c.text(c.fit(panic, SIDEBAR - 2 * NAV_X - 40, Fonts.SMALL), NAV_X + 28, fy + 21, Fonts.SMALL, Theme.FAINT);
 	}
 
 	private String title() {
@@ -299,13 +329,11 @@ public final class IconScreen extends Screen {
 	}
 
 	private void header(Canvas c, double mx, double my) {
-		c.text(title(), CONTENT_X, 20, Fonts.HEAD, Theme.TEXT);
+		c.text(title(), CONTENT_X, 24, Fonts.HEAD, Theme.TEXT);
 		float subW = W - CONTENT_X - PAD - SEARCH_W - 16;
-		String sub = page().subtitle();
-		if (nav != Nav.PROFILES) sub = sub.isEmpty() ? "Profil: " + Icon.config().active() : sub;
-		c.text(c.fit(sub, subW, Fonts.SMALL), CONTENT_X, 46, Fonts.SMALL, Theme.MUTED);
+		c.text(c.fit(page().subtitle(), subW, Fonts.SMALL), CONTENT_X, 50, Fonts.SMALL, Theme.MUTED);
 		search.x = W - PAD - SEARCH_W;
-		search.y = 20;
+		search.y = 26;
 		search.w = SEARCH_W;
 		search.render(c, mx, my);
 	}
@@ -351,13 +379,14 @@ public final class IconScreen extends Screen {
 		if (search.mouseClicked(mx, my)) return true;
 		if (e.button() == 0) {
 			for (int i = 0; i < navItems.size(); i++) {
-				if (Controls.in(mx, my, 16, navTop(i), SIDEBAR - 32, NAV_H)) {
+				if (Controls.in(mx, my, NAV_X, navTop(i), SIDEBAR - 2 * NAV_X, navH())) {
 					NavItem n = navItems.get(i);
+					ripple(mx, my, NAV_X, navTop(i), SIDEBAR - 2 * NAV_X, navH());
 					go(n.nav(), n.category());
 					return true;
 				}
 			}
-			if (Controls.in(mx, my, 0, 0, search.x, 56)) {
+			if (Controls.in(mx, my, 0, 0, search.x, 64) && !(mx < SIDEBAR && my > 60)) {
 				long now = System.currentTimeMillis();
 				if (now - lastHeaderClick < 300) {
 					offX = offY = 0;

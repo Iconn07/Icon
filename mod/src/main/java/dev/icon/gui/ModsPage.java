@@ -39,6 +39,7 @@ final class ModsPage implements Page {
 		boolean iconLoaded;
 		Icon2 icon;
 		Boolean hasConfig;
+		List<Path> files;
 
 		Entry(ModContainer c) {
 			container = c;
@@ -57,8 +58,33 @@ final class ModsPage implements Page {
 			mods.add(new Entry(c));
 		}
 		// Mods mit Einstellungen zuerst, dann alphabetisch
-		mods.sort(Comparator.comparing((Entry e) -> !hasConfig(e)).thenComparing(e -> e.meta.getName().toLowerCase(Locale.ROOT)));
+		mods.sort(Comparator.comparing((Entry e) -> hasConfig(e) ? 0 : !files(e).isEmpty() ? 1 : 2)
+				.thenComparing(e -> e.meta.getName().toLowerCase(Locale.ROOT)));
 	}
+
+	/** Konfig-Dateien einer Mod im Ordner config/ (Name beginnt mit ID oder Name der Mod). */
+	private static List<Path> files(Entry e) {
+		if (e.files != null) return e.files;
+		List<Path> out = new ArrayList<>();
+		String id = norm(e.meta.getId()), name = norm(e.meta.getName());
+		if (!e.meta.getId().equals(Icon.MOD_ID) && !e.meta.getId().startsWith("fabric")) {
+			try (var dir = Files.list(FabricLoader.getInstance().getConfigDir())) {
+				dir.forEach(f -> {
+					String base = f.getFileName().toString();
+					int dot = Files.isDirectory(f) ? -1 : base.indexOf('.');
+					String n = norm(dot > 0 ? base.substring(0, dot) : base);
+					if (n.isEmpty()) return;
+					if ((id.length() >= 3 && n.startsWith(id)) || (name.length() >= 4 && n.startsWith(name))) out.add(f);
+				});
+			} catch (Exception ex) {
+				Icon.LOG.debug("Konfig-Ordner nicht lesbar: {}", ex.toString());
+			}
+		}
+		out.sort(Comparator.comparing(Path::toString));
+		return e.files = out;
+	}
+
+	private static String norm(String s) { return s.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]", ""); }
 
 	@Override public void search(String q) {
 		query = q.trim().toLowerCase(Locale.ROOT);
@@ -75,8 +101,9 @@ final class ModsPage implements Page {
 
 	@Override public String subtitle() {
 		long n = mods.stream().filter(ModsPage::hasConfig).count();
-		if (n == 0) return mods.size() + " Mods installiert  ·  Keine Mod bietet hier Einstellungen an (Mod Menu installieren)";
-		return mods.size() + " Mods installiert, " + n + " mit Einstellungen  ·  Klick öffnet sie, Esc führt zurück";
+		long f = mods.stream().filter(e -> !hasConfig(e) && !files(e).isEmpty()).count();
+		String s = mods.size() + " Mods  ·  " + n + " mit Einstellungsseite  ·  " + f + " nur als Datei";
+		return modMenu() || FabricLoader.getInstance().isModLoaded("modmenu") ? s : s + "  ·  Mod Menu fehlt";
 	}
 
 	/** Fuer Spieltests: Mitte der ersten Mod mit Einstellungen (Design-Koordinaten) und ihre ID. */
@@ -113,15 +140,22 @@ final class ModsPage implements Page {
 			}
 			float tx = ix + is + 12, tw = cw - (tx - rx) - 12;
 			boolean cfg = hasConfig(e);
-			float chipW = cfg ? c.width("Einstellungen", Fonts.SMALL) + 12 + 8 : 0;
+			boolean file = !cfg && !files(e).isEmpty();
+			String chip = cfg ? "Einstellungen" : file ? "Datei öffnen" : null;
+			float chipW = chip != null ? c.width(chip, Fonts.SMALL) + 12 + 8 : 0;
 			String name = c.fit(e.meta.getName(), Math.max(40, tw - chipW - 40), Fonts.LABEL);
 			float nw = c.text(name, tx, ry + 9, Fonts.LABEL, Theme.TEXT);
 			c.text(c.fit(e.meta.getVersion().getFriendlyString(), tw - nw - chipW - 8, Fonts.SMALL), tx + nw + 6, ry + 10, Fonts.SMALL, Theme.FAINT);
 			String desc = e.meta.getDescription().replace('\n', ' ');
 			c.text(c.fit(desc.isEmpty() ? e.meta.getId() : desc, tw, Fonts.SMALL), tx, ry + 28, Fonts.SMALL, Theme.MUTED);
-			if (cfg) Controls.chip(c, rx + cw - 10 - (chipW - 8), ry + 8, "Einstellungen",
+			if (cfg) Controls.chip(c, rx + cw - 10 - (chipW - 8), ry + 8, chip,
 					hover ? Theme.alpha(Theme.accentA(), 0.45f) : Theme.alpha(Theme.accentA(), 0.2f), Theme.TEXT);
+			else if (file) Controls.chip(c, rx + cw - 10 - (chipW - 8), ry + 8, chip, hover ? 0x2EFFFFFF : 0x14FFFFFF, Theme.MUTED);
 			if (hover && cfg) screen.setTooltip("Einstellungen von " + e.meta.getName() + " öffnen");
+			else if (hover && file) screen.setTooltip(e.meta.getName() + " hat keine Einstellungsseite. Öffnet die Konfig-Datei im Editor: "
+					+ String.join(", ", files(e).stream().map(p -> p.getFileName().toString()).toList())
+					+ ". Änderungen wirken meist erst nach einem Neustart.");
+			else if (hover) screen.setTooltip(e.meta.getName() + " bietet keine Einstellungen an.");
 		}
 		c.endScissor();
 	}
@@ -134,8 +168,16 @@ final class ModsPage implements Page {
 			float rx = x + (i % 2) * (cw + GAP), ry = y + (i / 2) * (ROW + GAP) - sc;
 			if (!Controls.in(mx, my, rx, ry, cw, ROW)) continue;
 			Entry e = list.get(i);
+			screen.ripple(mx, my, rx, ry, cw, ROW);
 			if (!hasConfig(e)) {
-				screen.showBanner(modMenu() ? e.meta.getName() + " hat keine Einstellungen" : "Mod Menu ist nicht installiert");
+				List<Path> fs = files(e);
+				if (fs.isEmpty()) {
+					screen.showBanner(e.meta.getName() + " bietet keine Einstellungen an");
+				} else {
+					Path target = fs.size() == 1 ? fs.getFirst() : FabricLoader.getInstance().getConfigDir();
+					net.minecraft.util.Util.getPlatform().openPath(target);
+					screen.showBanner("Geöffnet: " + target.getFileName() + "  (wirkt meist nach Neustart)");
+				}
 				return true;
 			}
 			Screen s = configScreen(e.meta.getId(), screen);

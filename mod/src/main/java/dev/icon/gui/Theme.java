@@ -24,6 +24,20 @@ public final class Theme {
 	public static int accentA() { return Icon.client() != null ? Icon.client().accentA.argb() : 0xFF8B5CF6; }
 	public static int accentB() { return Icon.client() != null ? Icon.client().accentB.argb() : 0xFFEC4899; }
 
+	/** Grundfarbe des Glases (Farbschema). */
+	public static int tint() { return Icon.client() != null ? Icon.client().tint.argb() | 0xFF000000 : BG; }
+
+	public static boolean aurora() { return Icon.client() == null || Icon.client().aurora.get(); }
+
+	/** Deckkraft des Fensters je nach Glas-Stufe. */
+	public static float windowAlpha() {
+		return switch (glass()) {
+			case FULL -> Icon.client() != null ? Icon.client().glassOpacity.floatValue() / 100f : 0.62f;
+			case REDUCED -> 0.9f;
+			case OFF -> 0.97f;
+		};
+	}
+
 	public static ClientSettings.Glass glass() {
 		return Icon.client() != null ? Icon.client().glass.get() : ClientSettings.Glass.FULL;
 	}

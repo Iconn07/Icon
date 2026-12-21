@@ -50,6 +50,8 @@ Anti-Cheat des Testservers: wird in Phase 5 festgelegt.
 - [x] Tab "Mods": Symbole, Einstellungen anderer Mods öffnen (über Mod Menu oder direkt über deren modmenu-Einstieg), Esc führt zurück
 - [x] Tab "Einstellungen" für Icon selbst
 - [x] Screenshots bei GUI-Skalierung 1–4 und 720p/1080p/1440p geprüft
+- [x] 3.1 Feinschliff: flüssige Glas-Pille (Feder), Klick-Welle und Drück-Effekt, Lichtfleck unter der Maus, wanderndes Leuchten hinter dem Glas, eigene Linien-Symbole, Farbschemata (Aurora, Ozean, Sunset, Minze, Mono, Eigene), Hintergrund-Tönung, Glas-Deckkraft
+- [x] Mods ohne Einstellungsseite: passende Konfig-Datei in config/ öffnen
 - [ ] Nutzer: im Spiel getestet
 
 ## Bewusst verschoben

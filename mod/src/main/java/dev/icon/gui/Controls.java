@@ -12,26 +12,37 @@ final class Controls {
 
 	/** Zeile in einer Liste (Karte mit Hover). */
 	static void row(Canvas c, float x, float y, float w, float h, float hover, boolean active) {
-		c.rect(x, y, w, h, Theme.R_CONTROL, Theme.mix(Theme.CARD, Theme.CARD_HOVER, hover));
+		glass(c, x, y, w, h, Theme.R_CARD - 2, hover);
 		if (active) {
 			c.gradientH(x, y, w, h, Theme.R_CONTROL, Theme.alpha(Theme.accentA(), 0.16f), Theme.alpha(Theme.accentB(), 0.08f));
 			c.border(x, y, w, h, Theme.R_CONTROL, 1, Theme.alpha(Theme.accentA(), 0.6f));
 		}
 	}
 
-	/** Schalter; {@code t} = 0 (aus) bis 1 (an), animiert. */
+	/** Schalter; {@code t} = 0 (aus) bis 1 (an), darf leicht ueberschwingen. Der Knopf dehnt sich in der Bewegung. */
 	static void toggle(Canvas c, float x, float y, float t, boolean enabled, float hover) {
 		float fade = enabled ? 1 : 0.4f;
-		int off = Theme.alpha(Theme.mix(Theme.TRACK, 0x2EFFFFFF, hover), fade);
+		float tc = Math.max(0, Math.min(1, t));
+		int off = Theme.alpha(Theme.mix(0x24FFFFFF, 0x33FFFFFF, hover), fade);
 		c.rect(x, y, SWITCH_W, SWITCH_H, SWITCH_H / 2, off);
-		if (t > 0.01f) {
-			float a = t * fade;
+		if (tc > 0.01f) {
+			float a = tc * fade;
+			if (hover > 0.01f) c.shadow(x, y, SWITCH_W, SWITCH_H, SWITCH_H / 2, 8, Theme.alpha(Theme.accentA(), 0.45f * a * hover));
 			c.gradientH(x, y, SWITCH_W, SWITCH_H, SWITCH_H / 2, Theme.alpha(Theme.accentA(), a), Theme.alpha(Theme.accentB(), a));
 		}
 		float knob = SWITCH_H - 4;
-		float kx = x + 2 + (SWITCH_W - knob - 4) * t;
-		c.shadow(kx, y + 2, knob, knob, knob / 2, 3, Theme.alpha(0x60000000, fade));
-		c.rect(kx, y + 2, knob, knob, knob / 2, Theme.alpha(Theme.TEXT, enabled ? 1 : 0.6f));
+		float stretch = 6 * 4 * tc * (1 - tc);
+		float kw = knob + stretch;
+		float kx = x + 2 + (SWITCH_W - kw - 4) * Math.max(-0.08f, Math.min(1.08f, t));
+		kx = Math.max(x + 1, Math.min(x + SWITCH_W - kw - 1, kx));
+		c.shadow(kx, y + 2.5f, kw, knob, knob / 2, 3, Theme.alpha(0x70000000, fade));
+		c.rect(kx, y + 2, kw, knob, knob / 2, Theme.alpha(Theme.TEXT, enabled ? 1 : 0.6f));
+	}
+
+	/** Glas-Flaeche (Karten, Zeilen): leichte Fuellung, oben hellere Kante. */
+	static void glass(Canvas c, float x, float y, float w, float h, float r, float hover) {
+		c.rect(x, y, w, h, r, Theme.mix(0x0AFFFFFF, 0x14FFFFFF, hover));
+		c.borderGradientV(x, y, w, h, r, 1, Theme.mix(0x1FFFFFFF, 0x33FFFFFF, hover), 0x08FFFFFF);
 	}
 
 	/** Slider-Spur mit Fuellung von {@code a} bis {@code b} (0..1) und Knoepfen. */
@@ -55,11 +66,11 @@ final class Controls {
 	/** Pillenfoermiger Knopf. */
 	static void button(Canvas c, float x, float y, float w, float h, String label, float hover, boolean accent) {
 		if (accent) {
-			c.shadow(x, y + 2, w, h, Theme.R_CONTROL, 8 * hover, Theme.alpha(Theme.accentA(), 0.5f));
+			c.shadow(x, y + 3, w, h, Theme.R_CONTROL, 6 + 8 * hover, Theme.alpha(Theme.accentA(), 0.35f + 0.25f * hover));
 			c.gradientH(x, y, w, h, Theme.R_CONTROL, Theme.accentA(), Theme.accentB());
+			c.gradientV(x, y, w, h, Theme.R_CONTROL, 0x2EFFFFFF, 0x00FFFFFF);
 		} else {
-			c.rect(x, y, w, h, Theme.R_CONTROL, Theme.mix(Theme.CARD, Theme.CARD_HOVER, hover));
-			c.border(x, y, w, h, Theme.R_CONTROL, 1, Theme.LINE);
+			glass(c, x, y, w, h, Theme.R_CONTROL, hover);
 		}
 		c.textCenter(label, x + w / 2, y + (h - Fonts.LABEL.lineHeight()) / 2 + 1, Fonts.LABEL, Theme.TEXT);
 	}

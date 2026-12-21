@@ -20,7 +20,7 @@ import org.lwjgl.glfw.GLFW;
  * Linksklick schaltet, Rechtsklick oeffnet die Einstellungen, Mittelklick belegt die Taste.
  */
 final class ModulesPage implements Page {
-	private static final float GAP = 12, CARD_H = 84, PANEL_W = 288;
+	private static final float GAP = 12, CARD_H = 88, PANEL_W = 288;
 
 	private final IconScreen screen;
 	private final SettingsView settings;
@@ -35,7 +35,8 @@ final class ModulesPage implements Page {
 
 	private static final class CardState {
 		final Anim hover = new Anim(0, 180);
-		final Anim on = new Anim(-1, 200);
+		final Spring on = new Spring(420, 24);
+		final Spring press = new Spring(500, 22);
 		final Anim lx = new Anim(-1, 240), ly = new Anim(-1, 240), lw = new Anim(-1, 240);
 		float cx, cy, cw;
 
@@ -101,7 +102,7 @@ final class ModulesPage implements Page {
 	@Override public String subtitle() {
 		int n = modules().size();
 		if (searching()) return n == 0 ? "Keine Treffer" : n + (n == 1 ? " Treffer" : " Treffer");
-		return n + (n == 1 ? " Modul" : " Module") + "  ·  Linksklick an/aus, Rechtsklick Einstellungen, Mittelklick Taste";
+		return n + (n == 1 ? " Modul" : " Module") + "  ·  Rechtsklick: Einstellungen  ·  Mittelklick: Taste";
 	}
 
 	private float gridWidth() {
@@ -110,6 +111,7 @@ final class ModulesPage implements Page {
 
 	@Override public void render(Canvas c, float x, float y, float w, float h, double mx, double my) {
 		this.x = x; this.y = y; this.w = w; this.h = h;
+		this.mouseX = mx; this.mouseY = my;
 		float gw = gridWidth();
 		int cols = gw >= 480 ? 2 : 1;
 		float cw = (gw - GAP * (cols - 1)) / cols;
@@ -142,40 +144,58 @@ final class ModulesPage implements Page {
 	private void card(Canvas c, Module m, CardState st, boolean hover) {
 		boolean blocked = Access.isBlocked(m);
 		st.hover.set(hover && !blocked ? 1 : 0);
-		if (st.on.target() == -1) st.on.snap(m.isEnabled() ? 1 : 0);
 		st.on.set(m.isEnabled() ? 1 : 0);
-		float hv = st.hover.get(), on = st.on.get();
-		float grow = 3 * hv;
-		float x = st.cx - grow, y = st.cy - grow * 0.6f, w = st.cw + 2 * grow, h = CARD_H + 1.2f * grow;
-		float fade = blocked ? 0.45f : 1;
+		if (!st.press.initialized()) st.press.snap(1);
+		float hv = st.hover.get(), on = st.on.get(), pr = st.press.get();
+		float x = st.cx, y = st.cy, w = st.cw, h = CARD_H;
 		float alphaOld = c.alpha;
-		c.alpha *= fade;
+		c.alpha *= blocked ? 0.45f : 1;
 
-		if (hv > 0.01f) c.shadow(x, y + 4, w, h, Theme.R_CARD, 18, Theme.alpha(Theme.accentA(), 0.28f * hv));
+		// Druecken: Karte federt kurz zusammen
+		var pose = c.g.pose();
+		pose.pushMatrix();
+		float scale = pr * (1 + 0.012f * hv);
+		pose.translate(x + w / 2, y + h / 2);
+		pose.scale(scale, scale);
+		pose.translate(-(x + w / 2), -(y + h / 2));
+
+		if (hv > 0.01f) c.shadow(x, y + 6, w, h, Theme.R_CARD + 2, 20, Theme.alpha(Theme.accentA(), 0.22f * hv));
 		boolean sel = m == selected;
-		int bg = Theme.mix(Theme.CARD, Theme.CARD_HOVER, hv);
-		c.rect(x, y, w, h, Theme.R_CARD, bg);
-		if (on > 0.01f) c.gradientH(x, y, w, h, Theme.R_CARD, Theme.alpha(Theme.accentA(), 0.10f * on), Theme.alpha(Theme.accentB(), 0.05f * on));
-		c.border(x, y, w, h, Theme.R_CARD, 1, sel ? Theme.alpha(Theme.accentA(), 0.9f) : Theme.mix(Theme.LINE, 0x24FFFFFF, hv));
+		Controls.glass(c, x, y, w, h, Theme.R_CARD + 2, hv);
+		float onc = Math.max(0, Math.min(1, on));
+		if (onc > 0.01f) {
+			c.gradientH(x, y, w, h, Theme.R_CARD + 2, Theme.alpha(Theme.accentA(), 0.16f * onc), Theme.alpha(Theme.accentB(), 0.04f * onc));
+			c.borderGradientV(x, y, w, h, Theme.R_CARD + 2, 1, Theme.alpha(Theme.accentA(), 0.55f * onc), Theme.alpha(Theme.accentB(), 0.10f * onc));
+		}
+		if (sel) c.border(x, y, w, h, Theme.R_CARD + 2, 1.5f, Theme.alpha(Theme.TEXT, 0.55f));
+		// Lichtfleck folgt der Maus
+		if (hv > 0.01f) {
+			c.scissor(x + 1, y + 1, w - 2, h - 2);
+			float r = 70;
+			c.shadow((float) mouseX - r, (float) mouseY - r, 2 * r, 2 * r, r, r * 0.8f, Theme.alpha(0xFFFFFFFF, 0.07f * hv));
+			c.endScissor();
+		}
 
-		float tx = x + 16;
-		float nameW = c.text(c.fit(m.name(), w - 120, Fonts.LABEL), tx, y + 14, Fonts.LABEL, Theme.TEXT);
+		float tx = x + 18;
+		float nameW = c.text(c.fit(m.name(), w - 110, Fonts.LABEL), tx, y + 16, Fonts.LABEL, Theme.TEXT);
 		float bx = tx + nameW + 8;
-		if (m.restricted()) bx += Controls.chip(c, bx, y + 12, "Geschützt", Theme.alpha(Theme.accentB(), 0.18f), Theme.mix(Theme.accentB(), Theme.TEXT, 0.4f)) + 6;
-		if (m.compatHint() != null) Controls.chip(c, bx, y + 12, "!", Theme.alpha(Theme.WARN, 0.18f), Theme.WARN);
-		Controls.toggle(c, x + w - 16 - Controls.SWITCH_W, y + 13, on, !blocked, hv);
+		if (m.restricted()) bx += Controls.chip(c, bx, y + 14, "Geschützt", Theme.alpha(Theme.accentB(), 0.18f), Theme.mix(Theme.accentB(), Theme.TEXT, 0.4f)) + 6;
+		if (m.compatHint() != null) Controls.chip(c, bx, y + 14, "!", Theme.alpha(Theme.WARN, 0.18f), Theme.WARN);
+		Controls.toggle(c, x + w - 18 - Controls.SWITCH_W, y + 15, on, !blocked, hv);
 
-		if (blocked) c.text(Access.NOT_GRANTED_HINT, tx, y + 36, Fonts.SMALL, Theme.WARN);
+		if (blocked) c.text(Access.NOT_GRANTED_HINT, tx, y + 38, Fonts.SMALL, Theme.WARN);
 		else {
 			List<String> hits = matchingSettings(m);
-			if (!hits.isEmpty() && !matches(m)) c.text(c.fit("Einstellung: " + String.join(", ", hits), w - 32, Fonts.SMALL), tx, y + 36, Fonts.SMALL, Theme.mix(Theme.accentA(), Theme.TEXT, 0.5f));
-			else c.wrap(m.description(), tx, y + 34, w - 32, Fonts.SMALL, Theme.MUTED, 2);
+			if (!hits.isEmpty() && !matches(m)) c.text(c.fit("Einstellung: " + String.join(", ", hits), w - 36, Fonts.SMALL), tx, y + 38, Fonts.SMALL, Theme.mix(Theme.accentA(), Theme.TEXT, 0.5f));
+			else c.wrap(m.description(), tx, y + 37, w - 36, Fonts.SMALL, Theme.MUTED, 2);
 		}
-		String key = m == bindingCard ? "Taste drücken…  (Esc: abbrechen, Entf: löschen)" : Input.name(m.bind().get()).getString();
-		float kx = tx;
-		if (m != bindingCard) kx += c.text("Taste", tx, y + 62, Fonts.SMALL, Theme.FAINT) + 6;
-		Controls.chip(c, kx, y + 60, key, m == bindingCard ? Theme.alpha(Theme.accentA(), 0.35f) : Theme.CARD, Theme.TEXT);
-		if (searching()) c.textRight(m.category().displayName(), x + w - 16, y + 62, Fonts.SMALL, Theme.FAINT);
+		if (m == bindingCard) {
+			Controls.chip(c, tx, y + h - 26, "Taste drücken…  Esc: abbrechen · Entf: löschen", Theme.alpha(Theme.accentA(), 0.4f), Theme.TEXT);
+		} else if (m.bind().get().isBound()) {
+			Controls.chip(c, tx, y + h - 26, Input.name(m.bind().get()).getString(), 0x14FFFFFF, Theme.MUTED);
+		}
+		if (searching()) c.textRight(m.category().displayName(), x + w - 18, y + h - 24, Fonts.SMALL, Theme.FAINT);
+		pose.popMatrix();
 
 		c.alpha = alphaOld;
 		if (hover) {
@@ -184,19 +204,24 @@ final class ModulesPage implements Page {
 		}
 	}
 
+	private double mouseX, mouseY;
+
 	private void panel(Canvas c, float px, float py, float pw, float ph, double mx, double my, float p) {
 		Module m = shownInPanel;
 		float alphaOld = c.alpha;
 		c.alpha *= p;
-		c.rect(px, py, pw, ph, Theme.R_CARD, 0x0DFFFFFF);
-		c.border(px, py, pw, ph, Theme.R_CARD, 1, Theme.LINE);
+		c.shadow(px - 4, py + 8, pw, ph, Theme.R_CARD + 2, 24, 0x66000000);
+		c.rect(px, py, pw, ph, Theme.R_CARD + 2, Theme.alpha(Theme.tint(), 0.86f));
+		c.gradientV(px, py, pw, 80, Theme.R_CARD + 2, 0x0FFFFFFF, 0x00FFFFFF);
+		c.borderGradientV(px, py, pw, ph, Theme.R_CARD + 2, 1, 0x40FFFFFF, 0x0DFFFFFF);
 		float pad = 18;
 		c.scissor(px, py + 1, pw, ph - 2);
 		float sc = panelScroll.get();
 		float cy = py + pad - sc;
 		c.text(c.fit(m.name(), pw - 2 * pad - 30, Fonts.TITLE), px + pad, cy, Fonts.TITLE, Theme.TEXT);
 		boolean closeHover = mx >= px + pw - pad - 18 && mx < px + pw - pad + 2 && my >= cy - 2 && my < cy + 18;
-		c.text("\u00D7", px + pw - pad - 10, cy + 1, Fonts.BODY, closeHover ? Theme.TEXT : Theme.MUTED);
+		if (closeHover) c.rect(px + pw - pad - 16, cy - 3, 20, 20, 10, 0x1AFFFFFF);
+		Icons.draw(c, Icons.Kind.CLOSE, px + pw - pad - 14, cy - 1, 16, closeHover ? Theme.TEXT : Theme.MUTED);
 		cy += 22;
 		cy += c.wrap(m.description(), px + pad, cy, pw - 2 * pad, Fonts.SMALL, Theme.MUTED, 4) * Fonts.SMALL.lineHeight() + 6;
 		if (Access.isBlocked(m)) {
@@ -247,6 +272,9 @@ final class ModulesPage implements Page {
 			CardState st = cards.get(m);
 			if (st == null || mx < st.cx || mx >= st.cx + st.cw || my < st.cy || my >= st.cy + CARD_H) continue;
 			if (my < y || my > y + h) return false;
+			st.press.set(0.96f);
+			pressed = st;
+			screen.ripple(mx, my, st.cx, st.cy, st.cw, CARD_H);
 			switch (button) {
 				case GLFW.GLFW_MOUSE_BUTTON_LEFT -> {
 					if (Access.isBlocked(m)) screen.showBanner(Access.NOT_GRANTED_HINT);
@@ -263,7 +291,15 @@ final class ModulesPage implements Page {
 
 	@Override public boolean mouseDragged(double mx, double my) { return settings.mouseDragged(mx, my); }
 
-	@Override public void mouseReleased() { settings.mouseReleased(); }
+	private CardState pressed;
+
+	@Override public void mouseReleased() {
+		settings.mouseReleased();
+		if (pressed != null) {
+			pressed.press.set(1);
+			pressed = null;
+		}
+	}
 
 	@Override public boolean mouseScrolled(double mx, double my, double amount) {
 		if (selected != null && mx >= panelX) panelScroll.by(amount);

@@ -41,6 +41,7 @@ public final class MenuGameTest implements FabricClientGameTest {
 			// Movement: Sprint per Linksklick an, Rechtsklick zeigt Einstellungen
 			clickNav(ctx, "Movement");
 			clickCard(ctx, "sprint", GLFW.GLFW_MOUSE_BUTTON_LEFT);
+			ctx.takeScreenshot("menu-click-effect");
 			assertTrue(enabled(ctx, "sprint"), "Linksklick schaltet Sprint an");
 			clickCard(ctx, "sprint", GLFW.GLFW_MOUSE_BUTTON_RIGHT);
 			ctx.waitTicks(8);
@@ -99,11 +100,19 @@ public final class MenuGameTest implements FabricClientGameTest {
 			clickNav(ctx, "Einstellungen");
 			ctx.waitTicks(8);
 
+			// Farbschema wechseln
+			for (String preset : new String[] {"Ozean", "Mono", "Aurora"}) {
+				float[] pc = ctx.computeOnClient(mc -> ((IconScreen) mc.screen).presetCenter(preset));
+				click(ctx, pc[0], pc[1], GLFW.GLFW_MOUSE_BUTTON_LEFT);
+				ctx.waitTicks(6);
+				if (!preset.equals("Aurora")) ctx.takeScreenshot("theme-" + preset.toLowerCase(java.util.Locale.ROOT));
+			}
+			assertEquals("AURORA", ctx.computeOnClient(mc -> Icon.client().preset.get().name()));
 			// Farbwaehler der ersten Akzentfarbe aufklappen
-			click(ctx, 300, 88, GLFW.GLFW_MOUSE_BUTTON_LEFT);
+			click(ctx, 300, 196, GLFW.GLFW_MOUSE_BUTTON_LEFT);
 			ctx.waitTicks(8);
 			ctx.takeScreenshot("menu-colorpicker");
-			click(ctx, 300, 88, GLFW.GLFW_MOUSE_BUTTON_LEFT);
+			click(ctx, 300, 196, GLFW.GLFW_MOUSE_BUTTON_LEFT);
 
 			// Gleiches Layout bei jeder GUI-Skalierung, angepasst an die Fenstergroesse
 			for (int scale = 1; scale <= 4; scale++) {
