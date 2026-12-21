@@ -92,6 +92,7 @@ public abstract class Module {
 		if (enabled == value) return;
 		enabled = value;
 		changeListener.run();
+		toggleListener.accept(this);
 	}
 
 	public final void toggle() { setEnabled(!enabled); }
@@ -103,6 +104,10 @@ public abstract class Module {
 		running = value;
 		if (value) onActivate(); else onDeactivate();
 	}
+
+	private java.util.function.Consumer<Module> toggleListener = m -> {};
+
+	final void onToggle(java.util.function.Consumer<Module> listener) { this.toggleListener = listener; }
 
 	final void onChange(Runnable listener) {
 		this.changeListener = listener;

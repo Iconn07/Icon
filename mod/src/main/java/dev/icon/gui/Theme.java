@@ -1,28 +1,43 @@
 package dev.icon.gui;
 
-/** Farben und Masse des Menues (Abschnitt 6). Das volle Design folgt in Phase 3. */
+import dev.icon.config.ClientSettings;
+import dev.icon.core.Icon;
+
+/** Farben und Masse (Abschnitt 6). Akzent kommt aus den Client-Einstellungen. */
 public final class Theme {
 	private Theme() {}
 
-	public static final int ACCENT_A = 0xFF8B5CF6;
-	public static final int ACCENT_B = 0xFFEC4899;
-	public static final int BACKGROUND = 0xB80E0B16; // ca. 72 %
-	public static final int SIDEBAR = 0x330E0B16;
-	public static final int CARD = 0x0FFFFFFF;       // 6 %
-	public static final int CARD_HOVER = 0x1AFFFFFF; // 10 %
-	public static final int CARD_SELECTED = 0x268B5CF6;
-	public static final int LINE = 0x14FFFFFF;
+	public static final int BG = 0xFF0E0B16;
 	public static final int TEXT = 0xFFF5F3FF;
 	public static final int MUTED = 0xFFA8A1BD;
-	public static final int DISABLED = 0x66A8A1BD;
-	public static final int TRACK_OFF = 0x33FFFFFF;
+	public static final int FAINT = 0x80A8A1BD;
+	public static final int CARD = 0x0FFFFFFF;       // 6 %
+	public static final int CARD_HOVER = 0x1AFFFFFF; // 10 %
+	public static final int LINE = 0x12FFFFFF;
+	public static final int TRACK = 0x1FFFFFFF;
 	public static final int WARN = 0xFFFBBF24;
 	public static final int DANGER = 0xFFF87171;
+	public static final int SUCCESS = 0xFF34D399;
 
-	/** Farbe mit anderer Deckkraft (0..1). */
+	public static final float R_WINDOW = 18, R_CARD = 12, R_CONTROL = 8;
+
+	public static int accentA() { return Icon.client() != null ? Icon.client().accentA.argb() : 0xFF8B5CF6; }
+	public static int accentB() { return Icon.client() != null ? Icon.client().accentB.argb() : 0xFFEC4899; }
+
+	public static ClientSettings.Glass glass() {
+		return Icon.client() != null ? Icon.client().glass.get() : ClientSettings.Glass.FULL;
+	}
+
+	/** Farbe mit Deckkraft-Faktor (0..1). */
 	public static int alpha(int argb, float a) {
 		int base = (argb >>> 24) & 0xFF;
-		return (Math.round(base * a) << 24) | (argb & 0xFFFFFF);
+		int na = Math.max(0, Math.min(255, Math.round(base * a)));
+		return (na << 24) | (argb & 0xFFFFFF);
+	}
+
+	/** Farbe mit fester Deckkraft (0..1). */
+	public static int withAlpha(int argb, float a) {
+		return (Math.max(0, Math.min(255, Math.round(a * 255))) << 24) | (argb & 0xFFFFFF);
 	}
 
 	/** Mischung zweier Farben, t = 0..1. */

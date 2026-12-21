@@ -6,86 +6,92 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
-import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.util.Util;
 
 /** Profile: wechseln, anlegen, loeschen, exportieren, importieren. */
 final class ProfilesPage implements Page {
-	private static final int ROW = 22;
+	private static final float ROW = 40, GAP = 8, COL_GAP = 24;
 	private final IconScreen screen;
 	private final TextField newName = new TextField("Name für neues Profil", 24);
+	private final Hovers hovers = new Hovers();
 	private String confirmDelete;
-	private int x, y, w;
+	private float x, y, w;
 
 	ProfilesPage(IconScreen screen) {
 		this.screen = screen;
 		newName.onSubmit(this::create);
 	}
 
+	@Override public String subtitle() { return "Klick wechselt das Profil. Änderungen werden automatisch gespeichert."; }
+
 	private void create(String name) {
 		if (!ConfigManager.isValidName(name)) {
 			screen.showBanner("Ungültiger Name (Buchstaben, Zahlen, Leerzeichen, - und _)");
 		} else if (Icon.config().create(name)) {
 			newName.clear();
+			newName.setFocused(false);
 			screen.showBanner("Profil \"" + name + "\" angelegt");
 		} else {
 			screen.showBanner("Profil \"" + name + "\" gibt es schon");
 		}
 	}
 
-	@Override public void render(GuiGraphics g, int x, int y, int w, int h, double mx, double my) {
+	private float half() { return (w - COL_GAP) / 2; }
+
+	@Override public void render(Canvas c, float x, float y, float w, float h, double mx, double my) {
 		this.x = x; this.y = y; this.w = w;
 		ConfigManager cfg = Icon.config();
-		int half = (w - 8) / 2;
-		Ui.text(g, "Klick wechselt das Profil.", x, y, Theme.TEXT);
-		Ui.text(g, Ui.fit("Änderungen werden automatisch gespeichert.", half), x, y + 12, Theme.MUTED);
-		int cy = y + 30;
+		float half = half();
+		c.text("Deine Profile", x, y, Fonts.LABEL, Theme.TEXT);
+		float cy = y + 22;
 		for (String p : cfg.profiles()) {
 			boolean active = p.equals(cfg.active());
-			boolean hover = Ui.inside(mx, my, x, cy, half, ROW - 2);
-			Ui.rect(g, x, cy, half, ROW - 2, active ? Theme.CARD_SELECTED : hover ? Theme.CARD_HOVER : Theme.CARD);
-			Ui.text(g, Ui.fit(p, half - 80), x + 8, cy + 6, Theme.TEXT);
-			if (active) Ui.textRight(g, "aktiv", x + half - 8, cy + 6, Theme.ACCENT_B);
+			boolean hover = Controls.in(mx, my, x, cy, half, ROW);
+			Controls.row(c, x, cy, half, ROW, hovers.get(p, hover), active);
+			c.text(c.fit(p, half - 110, Fonts.BODY), x + 14, cy + (ROW - Fonts.BODY.lineHeight()) / 2, Fonts.BODY, Theme.TEXT);
+			float ty = cy + (ROW - Fonts.SMALL.lineHeight()) / 2;
+			if (active) c.textRight("aktiv", x + half - 14, ty, Fonts.SMALL, Theme.mix(Theme.accentB(), Theme.TEXT, 0.3f));
 			else {
 				boolean confirm = p.equals(confirmDelete);
-				String label = confirm ? "Wirklich?" : "Löschen";
-				Ui.textRight(g, label, x + half - 8, cy + 6, confirm ? Theme.DANGER : Theme.MUTED);
+				boolean hd = hover && mx > x + half - 80;
+				c.textRight(confirm ? "Wirklich löschen?" : "Löschen", x + half - 14, ty, Fonts.SMALL, confirm || hd ? Theme.DANGER : Theme.MUTED);
 			}
-			cy += ROW;
+			cy += ROW + GAP;
 		}
-		newName.x = x; newName.y = cy + 4; newName.w = half - 74;
-		newName.render(g, mx, my);
-		Ui.button(g, x + half - 70, cy + 4, 70, 18, "Anlegen", Ui.inside(mx, my, x + half - 70, cy + 4, 70, 18));
-		Ui.text(g, "Kopiert die Werte des aktiven Profils.", x, cy + 26, Theme.MUTED);
+		newName.x = x; newName.y = cy + 4; newName.w = half - 104;
+		newName.render(c, mx, my);
+		Controls.button(c, x + half - 96, cy + 4, 96, 30, "Anlegen", hovers.get("create", Controls.in(mx, my, x + half - 96, cy + 4, 96, 30)), true);
+		c.text("Kopiert die Werte des aktiven Profils.", x, cy + 42, Fonts.SMALL, Theme.MUTED);
 
-		int rx = x + half + 8;
-		Ui.text(g, "Import und Export", rx, y, Theme.TEXT);
-		Ui.text(g, Ui.fit("Ordner: config/icon/exports", half), rx, y + 12, Theme.MUTED);
-		Ui.button(g, rx, y + 30, 100, 18, "Exportieren", Ui.inside(mx, my, rx, y + 30, 100, 18));
-		Ui.button(g, rx + 104, y + 30, 100, 18, "Ordner öffnen", Ui.inside(mx, my, rx + 104, y + 30, 100, 18));
-		int iy = y + 56;
+		float rx = x + half + COL_GAP;
+		c.text("Import und Export", rx, y, Fonts.LABEL, Theme.TEXT);
+		c.text(c.fit("Ordner: config/icon/exports", half, Fonts.SMALL), rx, y + 18, Fonts.SMALL, Theme.MUTED);
+		float bw = (half - 8) / 2;
+		Controls.button(c, rx, y + 38, bw, 30, "Exportieren", hovers.get("export", Controls.in(mx, my, rx, y + 38, bw, 30)), false);
+		Controls.button(c, rx + bw + 8, y + 38, bw, 30, "Ordner öffnen", hovers.get("open", Controls.in(mx, my, rx + bw + 8, y + 38, bw, 30)), false);
+		float iy = y + 84;
 		List<Path> files = cfg.importable();
-		Ui.text(g, files.isEmpty() ? "Keine Dateien zum Importieren." : "Klick importiert als neues Profil:", rx, iy, Theme.MUTED);
-		iy += 14;
+		c.text(files.isEmpty() ? "Keine Dateien zum Importieren." : "Klick importiert als neues Profil:", rx, iy, Fonts.SMALL, Theme.MUTED);
+		iy += 20;
 		for (Path f : files) {
-			boolean hover = Ui.inside(mx, my, rx, iy, half, ROW - 2);
-			Ui.rect(g, rx, iy, half, ROW - 2, hover ? Theme.CARD_HOVER : Theme.CARD);
-			Ui.text(g, Ui.fit(f.getFileName().toString(), half - 16), rx + 8, iy + 6, Theme.TEXT);
-			iy += ROW;
+			boolean hover = Controls.in(mx, my, rx, iy, half, ROW);
+			Controls.row(c, rx, iy, half, ROW, hovers.get(f, hover), false);
+			c.text(c.fit(f.getFileName().toString(), half - 28, Fonts.BODY), rx + 14, iy + (ROW - Fonts.BODY.lineHeight()) / 2, Fonts.BODY, Theme.TEXT);
+			iy += ROW + GAP;
 		}
 	}
 
 	@Override public boolean mouseClicked(double mx, double my, int button) {
 		if (button != 0) return false;
 		ConfigManager cfg = Icon.config();
-		int half = (w - 8) / 2;
+		float half = half();
 		if (newName.mouseClicked(mx, my)) return true;
-		int cy = y + 30;
+		float cy = y + 22;
 		for (String p : cfg.profiles()) {
-			if (Ui.inside(mx, my, x, cy, half, ROW - 2)) {
-				boolean onDelete = mx > x + half - 60 && !p.equals(cfg.active());
+			if (Controls.in(mx, my, x, cy, half, ROW)) {
+				boolean onDelete = mx > x + half - 80 && !p.equals(cfg.active());
 				if (onDelete) {
 					if (p.equals(confirmDelete)) {
 						cfg.delete(p);
@@ -99,15 +105,15 @@ final class ProfilesPage implements Page {
 				}
 				return true;
 			}
-			cy += ROW;
+			cy += ROW + GAP;
 		}
 		confirmDelete = null;
-		if (Ui.inside(mx, my, x + half - 70, cy + 4, 70, 18)) {
+		if (Controls.in(mx, my, x + half - 96, cy + 4, 96, 30)) {
 			create(newName.text().trim());
 			return true;
 		}
-		int rx = x + half + 8;
-		if (Ui.inside(mx, my, rx, y + 30, 100, 18)) {
+		float rx = x + half + COL_GAP, bw = (half - 8) / 2;
+		if (Controls.in(mx, my, rx, y + 38, bw, 30)) {
 			try {
 				Path out = cfg.export();
 				screen.showBanner("Exportiert: " + out.getFileName());
@@ -116,7 +122,7 @@ final class ProfilesPage implements Page {
 			}
 			return true;
 		}
-		if (Ui.inside(mx, my, rx + 104, y + 30, 100, 18)) {
+		if (Controls.in(mx, my, rx + bw + 8, y + 38, bw, 30)) {
 			try {
 				Files.createDirectories(cfg.exportDir());
 				Util.getPlatform().openPath(cfg.exportDir());
@@ -125,15 +131,15 @@ final class ProfilesPage implements Page {
 			}
 			return true;
 		}
-		int iy = y + 70;
+		float iy = y + 104;
 		for (Path f : cfg.importable()) {
-			if (Ui.inside(mx, my, rx, iy, half, ROW - 2)) {
+			if (Controls.in(mx, my, rx, iy, half, ROW)) {
 				String name = cfg.importFile(f);
 				String problem = cfg.takeProblem();
 				screen.showBanner(name != null ? "Importiert als \"" + name + "\"" : problem != null ? problem : "Import fehlgeschlagen");
 				return true;
 			}
-			iy += ROW;
+			iy += ROW + GAP;
 		}
 		return false;
 	}

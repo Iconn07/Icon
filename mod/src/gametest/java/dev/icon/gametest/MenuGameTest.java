@@ -16,64 +16,117 @@ import net.fabricmc.loader.api.FabricLoader;
 import org.lwjgl.glfw.GLFW;
 
 /**
- * Spielt Phase 1 und 2 im echten Client durch: Menue per Rechtsshift, Klicks auf Karten,
- * Fullbright bei Nacht, Zoom, "Alles aus", Speichern.
+ * Spielt Phase 1 bis 3 im echten Client durch: Menue per Rechtsshift, Klicks auf Karten, Suche,
+ * alle Seiten, GUI-Skalierungen, Fullbright bei Nacht, Zoom, "Alles aus" mit Toasts, Speichern.
  */
 public final class MenuGameTest implements FabricClientGameTest {
-	// Layout aus IconScreen/ModulesPage (Fenster-Koordinaten)
-	private static final int CARD0_X = 184 + 163, CARD1_X = 184 + 326 + 8 + 163, CARD_Y = 36 + 26;
-	private static final int NAV_X = 80, NAV_FIRST_Y = 40 + 5;
-
 	@Override
 	public void runTest(ClientGameTestContext ctx) {
-		// Groesseres Fenster und GUI-Skalierung 2, damit die Screenshots gut lesbar sind
 		try (TestSingleplayerContext world = ctx.worldBuilder().create()) {
 			world.getServer().runCommand("gamerule advance_time false");
 			world.getServer().runCommand("time set midnight");
 			world.getClientWorld().waitForChunksRender();
 			ctx.runOnClient(mc -> mc.options.guiScale().set(2));
-			ctx.getInput().resizeWindow(1708, 960);
+			ctx.getInput().resizeWindow(1920, 1080);
 			ctx.waitTicks(20);
 			assertEquals(Access.State.SINGLEPLAYER, ctx.computeOnClient(mc -> Access.state()));
 			Path dark = ctx.takeScreenshot("night-normal");
 
-			// Phase 1: Rechtsshift oeffnet und schliesst
-			ctx.getInput().pressKey(GLFW.GLFW_KEY_RIGHT_SHIFT);
-			ctx.waitForScreen(IconScreen.class);
+			// Phase 1: Rechtsshift oeffnet und schliesst (mit Ausblenden)
+			openMenu(ctx);
 			ctx.getInput().pressKey(GLFW.GLFW_KEY_RIGHT_SHIFT);
 			ctx.waitFor(mc -> mc.screen == null);
-			ctx.getInput().pressKey(GLFW.GLFW_KEY_RIGHT_SHIFT);
-			ctx.waitForScreen(IconScreen.class);
+			openMenu(ctx);
 
 			// Movement: Sprint per Linksklick an, Rechtsklick zeigt Einstellungen
-			click(ctx, CARD0_X, CARD_Y, GLFW.GLFW_MOUSE_BUTTON_LEFT);
+			clickNav(ctx, "Movement");
+			clickCard(ctx, "sprint", GLFW.GLFW_MOUSE_BUTTON_LEFT);
 			assertTrue(enabled(ctx, "sprint"), "Linksklick schaltet Sprint an");
-			click(ctx, CARD0_X, CARD_Y, GLFW.GLFW_MOUSE_BUTTON_RIGHT);
+			clickCard(ctx, "sprint", GLFW.GLFW_MOUSE_BUTTON_RIGHT);
+			ctx.waitTicks(8);
 			ctx.takeScreenshot("menu-movement");
 
 			// Render: Fullbright und Zoom an
-			click(ctx, NAV_X, NAV_FIRST_Y + 20, GLFW.GLFW_MOUSE_BUTTON_LEFT);
-			click(ctx, CARD0_X, CARD_Y, GLFW.GLFW_MOUSE_BUTTON_LEFT);
+			clickNav(ctx, "Render");
+			ctx.waitTicks(5);
+			clickCard(ctx, "fullbright", GLFW.GLFW_MOUSE_BUTTON_LEFT);
 			assertTrue(enabled(ctx, "fullbright"), "Fullbright an");
-			click(ctx, CARD0_X, CARD_Y, GLFW.GLFW_MOUSE_BUTTON_RIGHT);
-			ctx.takeScreenshot("menu-render");
-			// Zoom ist links/rechts im Raster je nach offenem Panel; Karte 1 liegt nun links unten? -> Panel schliessen
-			click(ctx, CARD0_X, CARD_Y, GLFW.GLFW_MOUSE_BUTTON_RIGHT);
-			click(ctx, CARD1_X, CARD_Y, GLFW.GLFW_MOUSE_BUTTON_LEFT);
+			clickCard(ctx, "zoom", GLFW.GLFW_MOUSE_BUTTON_LEFT);
 			assertTrue(enabled(ctx, "zoom"), "Zoom an");
+			clickCard(ctx, "zoom", GLFW.GLFW_MOUSE_BUTTON_RIGHT);
+			ctx.waitTicks(8);
+			ctx.takeScreenshot("menu-render");
+			ctx.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE); // schliesst nur das Einstellungsfeld
+			ctx.waitTicks(8);
+			assertTrue(ctx.computeOnClient(mc -> mc.screen instanceof IconScreen), "Esc schliesst erst das Feld");
 
 			// Mittelklick belegt die Taste von Zoom mit R
-			click(ctx, CARD1_X, CARD_Y, GLFW.GLFW_MOUSE_BUTTON_MIDDLE);
+			clickCard(ctx, "zoom", GLFW.GLFW_MOUSE_BUTTON_MIDDLE);
 			ctx.getInput().pressKey(GLFW.GLFW_KEY_R);
 			ctx.waitTick();
 			assertEquals(GLFW.GLFW_KEY_R, (int) ctx.computeOnClient(mc -> Icon.modules().get("zoom").bind().get().code()));
 
-			// Profile- und Freunde-Seite
-			int pagesY = NAV_FIRST_Y + 2 * 20 + 17;
-			click(ctx, NAV_X, pagesY, GLFW.GLFW_MOUSE_BUTTON_LEFT);
-			ctx.takeScreenshot("menu-profiles");
-			click(ctx, NAV_X, pagesY + 20, GLFW.GLFW_MOUSE_BUTTON_LEFT);
-			ctx.takeScreenshot("menu-friends");
+			// Suche: Strg+F, findet auch Einstellungen
+			ctx.getInput().holdControl();
+			ctx.getInput().pressKey(GLFW.GLFW_KEY_F);
+			ctx.getInput().releaseControl();
+			ctx.getInput().typeChars("stärke");
+			ctx.waitTicks(8);
+			ctx.takeScreenshot("menu-search");
+			assertTrue(ctx.computeOnClient(mc -> ((IconScreen) mc.screen).cardCenter("fullbright") != null), "Suche findet Fullbright ueber die Einstellung");
+			ctx.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE); // leert die Suche
+			ctx.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE); // verlaesst das Suchfeld
+
+			// Weitere Seiten
+			for (String page : new String[] {"Profile", "Freunde", "Mods", "Einstellungen"}) {
+				clickNav(ctx, page);
+				ctx.waitTicks(8);
+				ctx.takeScreenshot("menu-" + page.toLowerCase(java.util.Locale.ROOT));
+			}
+			// Mods: Einstellungen einer anderen Mod oeffnen und per Esc zurueck (nur mit Mod Menu)
+			clickNav(ctx, "Mods");
+			ctx.waitTicks(8);
+			Object[] mod = ctx.computeOnClient(mc -> ((IconScreen) mc.screen).firstConfigurableMod());
+			if (mod != null) {
+				click(ctx, (Float) mod[1], (Float) mod[2], GLFW.GLFW_MOUSE_BUTTON_LEFT);
+				ctx.waitFor(mc -> !(mc.screen instanceof IconScreen));
+				ctx.waitTicks(10);
+				ctx.takeScreenshot("mod-config-" + mod[0]);
+				ctx.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
+				ctx.waitForScreen(IconScreen.class);
+				ctx.waitTicks(4);
+			}
+			clickNav(ctx, "Einstellungen");
+			ctx.waitTicks(8);
+
+			// Farbwaehler der ersten Akzentfarbe aufklappen
+			click(ctx, 300, 88, GLFW.GLFW_MOUSE_BUTTON_LEFT);
+			ctx.waitTicks(8);
+			ctx.takeScreenshot("menu-colorpicker");
+			click(ctx, 300, 88, GLFW.GLFW_MOUSE_BUTTON_LEFT);
+
+			// Gleiches Layout bei jeder GUI-Skalierung, angepasst an die Fenstergroesse
+			for (int scale = 1; scale <= 4; scale++) {
+				int sc = scale;
+				ctx.runOnClient(mc -> {
+					mc.options.guiScale().set(sc);
+					mc.resizeDisplay();
+				});
+				ctx.waitTicks(4);
+				ctx.takeScreenshot("scale-" + scale + "-1080p");
+			}
+			ctx.runOnClient(mc -> {
+				mc.options.guiScale().set(2);
+				mc.resizeDisplay();
+			});
+			ctx.getInput().resizeWindow(1280, 720);
+			ctx.waitTicks(6);
+			ctx.takeScreenshot("size-720p");
+			ctx.getInput().resizeWindow(2560, 1440);
+			ctx.waitTicks(6);
+			ctx.takeScreenshot("size-1440p");
+			ctx.getInput().resizeWindow(1920, 1080);
+			ctx.waitTicks(6);
 
 			ctx.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
 			ctx.waitFor(mc -> mc.screen == null);
@@ -96,11 +149,30 @@ public final class MenuGameTest implements FabricClientGameTest {
 			assertEquals(GLFW.GLFW_KEY_R, saved.getAsJsonObject("modules").getAsJsonObject("zoom")
 					.getAsJsonObject("settings").getAsJsonObject("bind").get("code").getAsInt());
 
-			// Alles aus (Ende)
+			// Alles aus (Ende), dabei erscheinen Toasts
 			ctx.getInput().pressKey(GLFW.GLFW_KEY_END);
-			ctx.waitTicks(2);
+			ctx.waitTicks(4);
+			ctx.takeScreenshot("toasts");
 			assertFalse(enabled(ctx, "sprint") || enabled(ctx, "fullbright") || enabled(ctx, "zoom"), "Alles aus");
 		}
+	}
+
+	private static void openMenu(ClientGameTestContext ctx) {
+		ctx.getInput().pressKey(GLFW.GLFW_KEY_RIGHT_SHIFT);
+		ctx.waitForScreen(IconScreen.class);
+		ctx.waitTicks(6); // Einblenden
+	}
+
+	private static void clickNav(ClientGameTestContext ctx, String label) {
+		float[] p = ctx.computeOnClient(mc -> ((IconScreen) mc.screen).navCenter(label));
+		assertTrue(p != null, "Eintrag " + label + " fehlt");
+		click(ctx, p[0], p[1], GLFW.GLFW_MOUSE_BUTTON_LEFT);
+	}
+
+	private static void clickCard(ClientGameTestContext ctx, String id, int button) {
+		float[] p = ctx.computeOnClient(mc -> ((IconScreen) mc.screen).cardCenter(id));
+		assertTrue(p != null, "Karte " + id + " fehlt");
+		click(ctx, p[0] - 40, p[1], button);
 	}
 
 	private static void assertTrue(boolean ok, String msg) {
@@ -119,7 +191,7 @@ public final class MenuGameTest implements FabricClientGameTest {
 		return ctx.computeOnClient(mc -> Icon.modules().get(id).isEnabled());
 	}
 
-	/** Klick an Fenster-Koordinaten des Menues. */
+	/** Klick an Design-Koordinaten des Menues. */
 	private static void click(ClientGameTestContext ctx, double wx, double wy, int button) {
 		double[] pos = ctx.computeOnClient(mc -> {
 			IconScreen s = (IconScreen) mc.screen;

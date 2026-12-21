@@ -1,6 +1,9 @@
 package dev.icon.core;
 
+import dev.icon.config.ClientSettings;
 import dev.icon.config.ConfigManager;
+import dev.icon.hud.Toasts;
+import dev.icon.render.IconPipelines;
 import dev.icon.module.Module;
 import dev.icon.module.ModuleManager;
 import dev.icon.module.movement.Sprint;
@@ -28,11 +31,14 @@ public final class Icon implements ClientModInitializer {
 	private static ModuleManager modules;
 	private static ConfigManager config;
 	private static Friends friends;
+	private static ClientSettings client;
 	private static final Map<Module, Boolean> lastBindState = new HashMap<>();
 
 	public static ModuleManager modules() { return modules; }
 	public static ConfigManager config() { return config; }
 	public static Friends friends() { return friends; }
+	/** Einstellungen von Icon selbst (Menue-Aussehen). Null vor dem Start. */
+	public static ClientSettings client() { return client; }
 
 	@Override
 	public void onInitializeClient() {
@@ -48,6 +54,11 @@ public final class Icon implements ClientModInitializer {
 		config.load();
 		friends = new Friends(dir.resolve("friends.json"));
 		friends.load();
+		client = new ClientSettings(dir.resolve("client.json"));
+		client.load();
+
+		IconPipelines.init();
+		Toasts.register();
 
 		Keybinds.register();
 
@@ -58,7 +69,10 @@ public final class Icon implements ClientModInitializer {
 			LOG.info("Welt betreten: {}", Access.state());
 		});
 		ClientPlayConnectionEvents.DISCONNECT.register((handler, mc) -> Access.onLeave());
-		ClientLifecycleEvents.CLIENT_STOPPING.register(mc -> config.save());
+		ClientLifecycleEvents.CLIENT_STOPPING.register(mc -> {
+			config.save();
+			client.saveIfDirty();
+		});
 		LOG.info("Icon geladen: {} Module, Profil \"{}\".", modules.all().size(), config.active());
 	}
 
@@ -71,5 +85,6 @@ public final class Icon implements ClientModInitializer {
 		}
 		modules.tick();
 		config.tick(System.currentTimeMillis());
+		if (mc.screen == null) client.saveIfDirty();
 	}
 }
