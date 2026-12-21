@@ -91,6 +91,8 @@ final class ModsPage implements Page {
 		scroll.reset();
 	}
 
+	@Override public boolean staggered() { return true; }
+
 	private List<Entry> visible() {
 		if (query.isEmpty()) return mods;
 		List<Entry> out = new ArrayList<>();
@@ -130,6 +132,7 @@ final class ModsPage implements Page {
 			float rx = x + (i % 2) * (cw + GAP), ry = y + (i / 2) * (ROW + GAP) - sc;
 			if (ry + ROW < y || ry > y + h) continue;
 			boolean hover = Controls.in(mx, my, rx, ry, cw, ROW) && my >= y && my < y + h;
+			screen.enter.begin(c, Math.min(i, 14));
 			Controls.row(c, rx, ry, cw, ROW, hovers.get(e, hover), false);
 			Icon2 icon = icon(e);
 			float is = 32, ix = rx + 10, iy = ry + (ROW - is) / 2;
@@ -156,6 +159,7 @@ final class ModsPage implements Page {
 					+ String.join(", ", files(e).stream().map(p -> p.getFileName().toString()).toList())
 					+ ". Änderungen wirken meist erst nach einem Neustart.");
 			else if (hover) screen.setTooltip(e.meta.getName() + " bietet keine Einstellungen an.");
+			screen.enter.end(c);
 		}
 		c.endScissor();
 	}

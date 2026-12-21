@@ -8,21 +8,21 @@ public final class Theme {
 	private Theme() {}
 
 	public static final int BG = 0xFF0E0B16;
-	public static final int TEXT = 0xFFF5F3FF;
-	public static final int MUTED = 0xFFA8A1BD;
-	public static final int FAINT = 0x80A8A1BD;
-	public static final int CARD = 0x0FFFFFFF;       // 6 %
-	public static final int CARD_HOVER = 0x1AFFFFFF; // 10 %
-	public static final int LINE = 0x12FFFFFF;
+	public static final int TEXT = 0xFFF4F4F5;
+	public static final int MUTED = 0xFFA1A1AA;
+	public static final int FAINT = 0xFF71717A;
+	public static final int CARD = 0x0DFFFFFF;       // 5 %
+	public static final int CARD_HOVER = 0x17FFFFFF; // 9 %
+	public static final int LINE = 0x14FFFFFF;
 	public static final int TRACK = 0x1FFFFFFF;
 	public static final int WARN = 0xFFFBBF24;
 	public static final int DANGER = 0xFFF87171;
 	public static final int SUCCESS = 0xFF34D399;
 
-	public static final float R_WINDOW = 18, R_CARD = 12, R_CONTROL = 8;
+	public static final float R_WINDOW = 18, R_CARD = 14, R_CONTROL = 9;
 
 	public static int accentA() { return Icon.client() != null ? Icon.client().accentA.argb() : 0xFF8B5CF6; }
-	public static int accentB() { return Icon.client() != null ? Icon.client().accentB.argb() : 0xFFEC4899; }
+	public static int accentB() { return Icon.client() != null ? Icon.client().accentB.argb() : 0xFFA78BFA; }
 
 	/** Textfarbe auf vollem Akzent: dunkel, wenn der Akzent hell ist (z. B. Mono). */
 	public static int onAccent() {

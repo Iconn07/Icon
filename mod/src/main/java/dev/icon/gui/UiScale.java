@@ -13,7 +13,7 @@ public final class UiScale {
 		Window win = Minecraft.getInstance().getWindow();
 		int pw = win.getWidth(), ph = win.getHeight();
 		// Unter 1,0 wird Text schwer lesbar: kleiner nur, wenn der Platz fehlt oder der Nutzer es so einstellt
-		float wanted = Math.max(ph / 1080f, 1f) * (Icon.client() != null ? Icon.client().size.floatValue() / 100f : 1f);
+		float wanted = Math.max(ph / 1080f, 1f) * (Icon.client() != null ? Icon.client().size.get().percent / 100f : 1f);
 		int best = 0;
 		for (int i = 0; i < Fonts.STEPS.length; i++) {
 			float s = Fonts.STEPS[i];

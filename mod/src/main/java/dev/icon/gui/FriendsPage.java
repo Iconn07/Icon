@@ -44,38 +44,49 @@ final class FriendsPage implements Page {
 		screen.showBanner(info.getProfile().name() + " ist jetzt Freund");
 	}
 
-	private float col() { return Math.min(w, 480); }
+	private static final float IN = 14, TOP = 42;
+
+	private float col() { return Math.min(w, 520); }
+	private float listY() { return y + TOP + 30 + 14; }
+
+	@Override public boolean staggered() { return true; }
 
 	@Override public void render(Canvas c, float x, float y, float w, float h, double mx, double my) {
 		this.x = x; this.y = y; this.w = w;
-		float col = col();
-		name.x = x; name.y = y; name.w = col - 128;
-		name.render(c, mx, my);
-		Controls.button(c, x + col - 120, y, 120, 30, "Hinzufügen", hovers.get("add", Controls.in(mx, my, x + col - 120, y, 120, 30)), true);
-		float cy = y + 46;
+		float col = col(), iw = col - 2 * IN;
 		var list = Icon.friends().all();
-		if (list.isEmpty()) c.text("Noch keine Freunde.", x, cy, Fonts.BODY, Theme.MUTED);
+		float ch = listY() - y + Math.max(1, list.size()) * (ROW + GAP) + 6;
+		screen.enter.begin(c, 0);
+		Controls.card(c, x, y, col, Math.min(ch, h), "Deine Freunde", 0);
+		c.textRight(list.size() + (list.size() == 1 ? " Freund" : " Freunde"), x + col - 18, y + 16, Fonts.SMALL, Theme.FAINT);
+		name.x = x + IN; name.y = y + TOP; name.w = iw - 128;
+		name.render(c, mx, my);
+		Controls.button(c, x + IN + iw - 120, y + TOP, 120, 30, "Hinzufügen", hovers.get("add", Controls.in(mx, my, x + IN + iw - 120, y + TOP, 120, 30)), true);
+		float cy = listY();
+		if (list.isEmpty()) c.text("Noch keine Freunde. Freunde werden nie angegriffen.", x + IN + 4, cy + 12, Fonts.BODY, Theme.MUTED);
 		for (Friends.Friend f : list) {
-			boolean hover = Controls.in(mx, my, x, cy, col, ROW);
-			Controls.row(c, x, cy, col, ROW, hovers.get(f.uuid(), hover), false);
-			c.text(f.name(), x + 14, cy + (ROW - Fonts.BODY.lineHeight()) / 2, Fonts.BODY, Theme.TEXT);
-			boolean hx = Controls.in(mx, my, x + col - 90, cy, 90, ROW);
-			c.textRight("Entfernen", x + col - 14, cy + (ROW - Fonts.SMALL.lineHeight()) / 2, Fonts.SMALL, hx ? Theme.DANGER : Theme.MUTED);
+			boolean hover = Controls.in(mx, my, x + IN, cy, iw, ROW);
+			Controls.row(c, x + IN, cy, iw, ROW, hovers.get(f.uuid(), hover), false);
+			Heads.draw(c, Heads.skin(f.uuid()), x + IN + 10, cy + 10, 20);
+			c.text(f.name(), x + IN + 40, cy + (ROW - Fonts.LABEL.lineHeight()) / 2, Fonts.LABEL, Theme.TEXT);
+			boolean hx = Controls.in(mx, my, x + IN + iw - 90, cy, 90, ROW);
+			c.textRight("Entfernen", x + IN + iw - 14, cy + (ROW - Fonts.SMALL.lineHeight()) / 2, Fonts.SMALL, hx ? Theme.DANGER : Theme.MUTED);
 			cy += ROW + GAP;
 		}
+		screen.enter.end(c);
 	}
 
 	@Override public boolean mouseClicked(double mx, double my, int button) {
 		if (button != 0) return false;
 		if (name.mouseClicked(mx, my)) return true;
-		float col = col();
-		if (Controls.in(mx, my, x + col - 120, y, 120, 30)) {
+		float iw = col() - 2 * IN;
+		if (Controls.in(mx, my, x + IN + iw - 120, y + TOP, 120, 30)) {
 			add(name.text().trim());
 			return true;
 		}
-		float cy = y + 46;
+		float cy = listY();
 		for (Friends.Friend f : Icon.friends().all()) {
-			if (Controls.in(mx, my, x + col - 90, cy, 90, ROW)) {
+			if (Controls.in(mx, my, x + IN + iw - 90, cy, 90, ROW)) {
 				Icon.friends().remove(f.uuid());
 				screen.showBanner(f.name() + " entfernt");
 				return true;

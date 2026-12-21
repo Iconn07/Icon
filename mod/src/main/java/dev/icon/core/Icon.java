@@ -32,6 +32,8 @@ public final class Icon implements ClientModInitializer {
 	private static ConfigManager config;
 	private static Friends friends;
 	private static ClientSettings client;
+	private static Stats stats;
+	private static long lastStatsSave;
 	private static final Map<Module, Boolean> lastBindState = new HashMap<>();
 
 	public static ModuleManager modules() { return modules; }
@@ -39,6 +41,8 @@ public final class Icon implements ClientModInitializer {
 	public static Friends friends() { return friends; }
 	/** Einstellungen von Icon selbst (Menue-Aussehen). Null vor dem Start. */
 	public static ClientSettings client() { return client; }
+	/** Lokale Spielstatistik. */
+	public static Stats stats() { return stats; }
 
 	@Override
 	public void onInitializeClient() {
@@ -56,6 +60,11 @@ public final class Icon implements ClientModInitializer {
 		friends.load();
 		client = new ClientSettings(dir.resolve("client.json"));
 		client.load();
+		stats = new Stats(dir.resolve("stats.json"));
+		stats.load();
+		modules.onToggle(m -> {
+			if (m.isEnabled()) stats.countModuleUse(m.id());
+		});
 
 		IconPipelines.init();
 		Toasts.register();
@@ -66,12 +75,18 @@ public final class Icon implements ClientModInitializer {
 		ClientPlayConnectionEvents.JOIN.register((handler, sender, mc) -> {
 			SocketAddress addr = handler.getConnection().getRemoteAddress();
 			Access.onJoin(mc.hasSingleplayerServer(), addr instanceof InetSocketAddress isa ? isa.getAddress() : null);
+			stats.startSession(System.currentTimeMillis());
 			LOG.info("Welt betreten: {}", Access.state());
 		});
-		ClientPlayConnectionEvents.DISCONNECT.register((handler, mc) -> Access.onLeave());
+		ClientPlayConnectionEvents.DISCONNECT.register((handler, mc) -> {
+			Access.onLeave();
+			stats.endSession();
+			stats.saveIfDirty(java.time.LocalDate.now());
+		});
 		ClientLifecycleEvents.CLIENT_STOPPING.register(mc -> {
 			config.save();
 			client.saveIfDirty();
+			stats.saveIfDirty(java.time.LocalDate.now());
 		});
 		LOG.info("Icon geladen: {} Module, Profil \"{}\".", modules.all().size(), config.active());
 	}
@@ -86,5 +101,12 @@ public final class Icon implements ClientModInitializer {
 		modules.tick();
 		config.tick(System.currentTimeMillis());
 		if (mc.screen == null) client.saveIfDirty();
+		long now = System.currentTimeMillis();
+		FpsHistory.sample(now, mc.getFps());
+		if (mc.level != null && !mc.isPaused()) stats.addPlaytime(java.time.LocalDate.now(), 0.05);
+		if (now - lastStatsSave > 30_000) {
+			lastStatsSave = now;
+			stats.saveIfDirty(java.time.LocalDate.now());
+		}
 	}
 }

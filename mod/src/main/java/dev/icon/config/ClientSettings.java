@@ -23,13 +23,17 @@ public final class ClientSettings {
 		@Override public String displayName() { return name; }
 	}
 
-	/** Farbvorlagen fuer Akzent und Hintergrund-Toenung. */
+	/** Akzentfarben (Punkte in den Einstellungen). Zweiter Wert: etwas hellerer Verlaufston. */
 	public enum Preset implements ModeSetting.Named {
-		AURORA("Aurora", 0xFF8B5CF6, 0xFFEC4899, 0xFF0E0B16),
-		OCEAN("Ozean", 0xFF38BDF8, 0xFF6366F1, 0xFF0A0F1A),
-		SUNSET("Sunset", 0xFFF97316, 0xFFEC4899, 0xFF140B0E),
-		MINT("Minze", 0xFF34D399, 0xFF22D3EE, 0xFF08130F),
-		MONO("Mono", 0xFFF5F5F5, 0xFF9CA3AF, 0xFF0B0B0D),
+		VIOLET("Violett", 0xFF8B5CF6, 0xFFA78BFA, 0xFF131116),
+		BLUE("Blau", 0xFF3B82F6, 0xFF60A5FA, 0xFF111318),
+		TEAL("Türkis", 0xFF14B8A6, 0xFF2DD4BF, 0xFF101515),
+		GREEN("Grün", 0xFF22C55E, 0xFF4ADE80, 0xFF111511),
+		YELLOW("Gelb", 0xFFEAB308, 0xFFFACC15, 0xFF161410),
+		ORANGE("Orange", 0xFFF97316, 0xFFFB923C, 0xFF161210),
+		RED("Rot", 0xFFEF4444, 0xFFF87171, 0xFF161011),
+		PINK("Pink", 0xFFEC4899, 0xFFF472B6, 0xFF161015),
+		MONO("Mono", 0xFFF5F5F5, 0xFFA1A1AA, 0xFF101012),
 		CUSTOM("Eigene", 0, 0, 0);
 		private final String name;
 		public final int a, b, tint;
@@ -37,27 +41,40 @@ public final class ClientSettings {
 		@Override public String displayName() { return name; }
 	}
 
+	/** Groesse von Menue und HUD. */
+	public enum Size implements ModeSetting.Named {
+		SMALL("Klein", 85), NORMAL("Normal", 100), LARGE("Groß", 115), XL("Sehr groß", 130);
+		private final String name;
+		public final int percent;
+		Size(String name, int percent) { this.name = name; this.percent = percent; }
+		@Override public String displayName() { return name; }
+	}
+
 	private static final Logger LOG = LoggerFactory.getLogger("Icon/Client");
 
 	public final ModeSetting<Preset> preset = new ModeSetting<>("preset", "Farbschema",
-			"Vorlage für Akzent und Hintergrund. Eigene Farben stellen auf \"Eigene\" um.", Preset.AURORA);
-	public final ColorSetting accentA = new ColorSetting("accent_a", "Akzent links", "Startfarbe des Akzent-Verlaufs.", 0xFF8B5CF6);
-	public final ColorSetting accentB = new ColorSetting("accent_b", "Akzent rechts", "Endfarbe des Akzent-Verlaufs.", 0xFFEC4899);
-	public final ColorSetting tint = new ColorSetting("tint", "Hintergrund", "Grundfarbe des Glases.", 0xFF0E0B16);
+			"Akzentfarbe des Menüs. Eigene Farben stellen auf \"Eigene\" um.", Preset.VIOLET);
+	public final ColorSetting accentA = new ColorSetting("accent_a", "Akzent", "Hauptfarbe für Schalter, Slider und Markierungen.", 0xFF8B5CF6);
+	public final ColorSetting accentB = new ColorSetting("accent_b", "Akzent 2", "Zweite Farbe für sanfte Verläufe.", 0xFFA78BFA);
+	public final ColorSetting tint = new ColorSetting("tint", "Hintergrund", "Grundfarbe der Flächen.", 0xFF131116);
 	public final ModeSetting<Glass> glass = new ModeSetting<>("glass", "Glas-Effekt",
 			"Voll: weichgezeichneter Hintergrund mit Lichtkante. Reduziert: ohne Weichzeichner. Aus: schlicht und am schnellsten.", Glass.FULL);
 	public final NumberSetting glassOpacity = new NumberSetting("glass_opacity", "Glas-Deckkraft",
-			"Wie stark das Glas den Hintergrund abdeckt (nur bei Glas \"Voll\").", 62, 35, 95, 1, "%");
+			"Wie stark die Fläche den Hintergrund abdeckt (nur bei Glas \"Voll\").", 88, 35, 98, 1, "%");
 	public final BoolSetting aurora = new BoolSetting("aurora", "Leuchten",
-			"Weiches Farbleuchten hinter dem Fenster, das langsam wandert.", true);
+			"Weiches Farbleuchten hinter dem Fenster, das langsam wandert.", false);
 	public final BoolSetting reducedMotion = new BoolSetting("reduced_motion", "Weniger Bewegung",
 			"Schaltet Animationen ab. Alles erscheint sofort.", false);
 	public final BoolSetting toasts = new BoolSetting("toasts", "Toasts",
 			"Kleine Meldung unten rechts, wenn ein Modul an- oder ausgeht.", true);
-	public final NumberSetting size = new NumberSetting("size", "Menügröße",
-			"Größe des Menüs relativ zur Bildschirmhöhe.", 100, 75, 150, 5, "%");
+	public final ModeSetting<Size> size = new ModeSetting<>("ui_size", "Größe",
+			"Wie groß Menü und HUD erscheinen.", Size.NORMAL);
+	public final BoolSetting sounds = new BoolSetting("ui_sounds", "UI-Klänge",
+			"Leises Klicken beim Umschalten und Navigieren.", true);
+	public final NumberSetting volume = new NumberSetting("ui_volume", "Lautstärke",
+			"Lautstärke der UI-Klänge.", 60, 0, 100, 5, "%");
 
-	private final List<Setting<?>> all = List.of(preset, accentA, accentB, tint, glass, glassOpacity, aurora, reducedMotion, toasts, size);
+	private final List<Setting<?>> all = List.of(preset, accentA, accentB, tint, glass, glassOpacity, size, aurora, reducedMotion, toasts, sounds, volume);
 	private final Path file;
 	private float windowX, windowY;
 	private boolean dirty, applying;
@@ -82,6 +99,11 @@ public final class ClientSettings {
 		accentA.onChange(custom);
 		accentB.onChange(custom);
 		tint.onChange(custom);
+		// Eigene Farben nur zeigen, wenn "Eigene" gewaehlt ist; Deckkraft nur bei vollem Glas
+		accentA.visibleIf(() -> preset.get() == Preset.CUSTOM);
+		accentB.visibleIf(() -> preset.get() == Preset.CUSTOM);
+		tint.visibleIf(() -> preset.get() == Preset.CUSTOM);
+		glassOpacity.visibleIf(() -> glass.get() == Glass.FULL);
 	}
 
 	public List<Setting<?>> all() { return all; }

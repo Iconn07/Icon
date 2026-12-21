@@ -9,7 +9,7 @@ import dev.icon.module.Category;
 final class Icons {
 	private Icons() {}
 
-	enum Kind { MACE, ELYTRA, TOTEM, SPEAR, COMBAT, CRYSTAL, MOVEMENT, RENDER, COSMETIC, HUD, PROFILES, FRIENDS, MODS, SETTINGS, SEARCH, CLOSE }
+	enum Kind { MACE, ELYTRA, TOTEM, SPEAR, COMBAT, CRYSTAL, MOVEMENT, RENDER, COSMETIC, HUD, PROFILES, FRIENDS, MODS, SETTINGS, SEARCH, CLOSE, HOME, CHEVRON, CLOCK, STREAK, CALENDAR, POWER }
 
 	static Kind of(Category c) {
 		return switch (c) {
@@ -112,6 +112,35 @@ final class Icons {
 			case CLOSE -> {
 				line(c, 4, 4, 12, 12, color);
 				line(c, 12, 4, 4, 12, color);
+			}
+			case HOME -> {
+				line(c, 2.5f, 7.6f, 8, 2.6f, color);
+				line(c, 8, 2.6f, 13.5f, 7.6f, color);
+				c.border(4.2f, 7, 7.6f, 7, 1.6f, S, color);
+			}
+			case CHEVRON -> {
+				line(c, 4, 6, 8, 10, color);
+				line(c, 8, 10, 12, 6, color);
+			}
+			case CLOCK -> {
+				c.border(2, 2, 12, 12, 6, S, color);
+				line(c, 8, 8, 8, 4.8f, color);
+				line(c, 8, 8, 10.4f, 9.4f, color);
+			}
+			case STREAK -> {
+				line(c, 9.6f, 2, 5.4f, 8.6f, color);
+				line(c, 5.4f, 8.6f, 10.6f, 7.4f, color);
+				line(c, 10.6f, 7.4f, 6.4f, 14, color);
+			}
+			case CALENDAR -> {
+				c.border(2.5f, 3.5f, 11, 10.5f, 2.2f, S, color);
+				line(c, 3, 7, 13, 7, color);
+				line(c, 5.5f, 2, 5.5f, 4.2f, color);
+				line(c, 10.5f, 2, 10.5f, 4.2f, color);
+			}
+			case POWER -> {
+				line(c, 8, 2.2f, 8, 7.2f, color);
+				c.border(2.6f, 3.6f, 10.8f, 10.8f, 5.4f, S, color);
 			}
 		}
 		pose.popMatrix();

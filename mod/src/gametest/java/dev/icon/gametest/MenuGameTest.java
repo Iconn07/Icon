@@ -16,8 +16,8 @@ import net.fabricmc.loader.api.FabricLoader;
 import org.lwjgl.glfw.GLFW;
 
 /**
- * Spielt Phase 1 bis 3 im echten Client durch: Menue per Rechtsshift, Klicks auf Karten, Suche,
- * alle Seiten, GUI-Skalierungen, Fullbright bei Nacht, Zoom, "Alles aus" mit Toasts, Speichern.
+ * Spielt Phase 1 bis 3 im echten Client durch: Menue per Rechtsshift, Startseite, aufklappende Module, Suche,
+ * alle Seiten, Farbpunkte, GUI-Skalierungen, Fullbright bei Nacht, Zoom, "Alles aus" mit Toasts, Speichern.
  */
 public final class MenuGameTest implements FabricClientGameTest {
 	@Override
@@ -32,34 +32,40 @@ public final class MenuGameTest implements FabricClientGameTest {
 			assertEquals(Access.State.SINGLEPLAYER, ctx.computeOnClient(mc -> Access.state()));
 			Path dark = ctx.takeScreenshot("night-normal");
 
-			// Phase 1: Rechtsshift oeffnet und schliesst (mit Ausblenden)
+			// Phase 1: Rechtsshift oeffnet und schliesst (mit Ausblenden); Start ist die erste Seite
 			openMenu(ctx);
+			ctx.waitTicks(20); // Zahlen und Ring laufen hoch
+			ctx.takeScreenshot("menu-start");
 			ctx.getInput().pressKey(GLFW.GLFW_KEY_RIGHT_SHIFT);
 			ctx.waitFor(mc -> mc.screen == null);
 			openMenu(ctx);
 
-			// Movement: Sprint per Linksklick an, Rechtsklick zeigt Einstellungen
+			// Movement: Sprint per Linksklick an, Rechtsklick klappt die Einstellungen in der Karte auf
 			clickNav(ctx, "Movement");
+			ctx.waitTicks(8);
 			clickCard(ctx, "sprint", GLFW.GLFW_MOUSE_BUTTON_LEFT);
 			ctx.takeScreenshot("menu-click-effect");
 			assertTrue(enabled(ctx, "sprint"), "Linksklick schaltet Sprint an");
 			clickCard(ctx, "sprint", GLFW.GLFW_MOUSE_BUTTON_RIGHT);
-			ctx.waitTicks(8);
+			ctx.waitTicks(10);
+			assertEquals("sprint", ctx.computeOnClient(mc -> ((IconScreen) mc.screen).expandedModule()));
 			ctx.takeScreenshot("menu-movement");
 
 			// Render: Fullbright und Zoom an
 			clickNav(ctx, "Render");
-			ctx.waitTicks(5);
+			ctx.waitTicks(8);
 			clickCard(ctx, "fullbright", GLFW.GLFW_MOUSE_BUTTON_LEFT);
 			assertTrue(enabled(ctx, "fullbright"), "Fullbright an");
 			clickCard(ctx, "zoom", GLFW.GLFW_MOUSE_BUTTON_LEFT);
 			assertTrue(enabled(ctx, "zoom"), "Zoom an");
 			clickCard(ctx, "zoom", GLFW.GLFW_MOUSE_BUTTON_RIGHT);
-			ctx.waitTicks(8);
+			ctx.waitTicks(10);
+			assertEquals("zoom", ctx.computeOnClient(mc -> ((IconScreen) mc.screen).expandedModule()));
 			ctx.takeScreenshot("menu-render");
-			ctx.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE); // schliesst nur das Einstellungsfeld
+			ctx.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE); // klappt nur die Karte zu
 			ctx.waitTicks(8);
-			assertTrue(ctx.computeOnClient(mc -> mc.screen instanceof IconScreen), "Esc schliesst erst das Feld");
+			assertTrue(ctx.computeOnClient(mc -> mc.screen instanceof IconScreen), "Esc klappt erst die Karte zu");
+			assertTrue(ctx.computeOnClient(mc -> ((IconScreen) mc.screen).expandedModule() == null), "Karte zugeklappt");
 
 			// Mittelklick belegt die Taste von Zoom mit R
 			clickCard(ctx, "zoom", GLFW.GLFW_MOUSE_BUTTON_MIDDLE);
@@ -78,10 +84,10 @@ public final class MenuGameTest implements FabricClientGameTest {
 			ctx.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE); // leert die Suche
 			ctx.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE); // verlaesst das Suchfeld
 
-			// Weitere Seiten
-			for (String page : new String[] {"Profile", "Freunde", "Mods", "Einstellungen"}) {
+			// Weitere Seiten (Statistik ist die Spielerkarte unten in der Seitenleiste)
+			for (String page : new String[] {"Statistik", "Profile", "Freunde", "Mods", "Einstellungen"}) {
 				clickNav(ctx, page);
-				ctx.waitTicks(8);
+				ctx.waitTicks(page.equals("Statistik") ? 24 : 10);
 				ctx.takeScreenshot("menu-" + page.toLowerCase(java.util.Locale.ROOT));
 			}
 			// Mods: Einstellungen einer anderen Mod oeffnen und per Esc zurueck (nur mit Mod Menu)
@@ -100,19 +106,27 @@ public final class MenuGameTest implements FabricClientGameTest {
 			clickNav(ctx, "Einstellungen");
 			ctx.waitTicks(8);
 
-			// Farbschema wechseln
-			for (String preset : new String[] {"Ozean", "Mono", "Aurora"}) {
+			// Akzentfarbe ueber die Farbpunkte wechseln
+			for (String preset : new String[] {"Blau", "Mono", "Violett"}) {
 				float[] pc = ctx.computeOnClient(mc -> ((IconScreen) mc.screen).presetCenter(preset));
+				assertTrue(pc != null, "Farbpunkt " + preset + " fehlt");
 				click(ctx, pc[0], pc[1], GLFW.GLFW_MOUSE_BUTTON_LEFT);
 				ctx.waitTicks(6);
-				if (!preset.equals("Aurora")) ctx.takeScreenshot("theme-" + preset.toLowerCase(java.util.Locale.ROOT));
+				if (!preset.equals("Violett")) ctx.takeScreenshot("theme-" + preset.toLowerCase(java.util.Locale.ROOT));
 			}
-			assertEquals("AURORA", ctx.computeOnClient(mc -> Icon.client().preset.get().name()));
-			// Farbwaehler der ersten Akzentfarbe aufklappen
-			click(ctx, 300, 196, GLFW.GLFW_MOUSE_BUTTON_LEFT);
-			ctx.waitTicks(8);
+			assertEquals("VIOLET", ctx.computeOnClient(mc -> Icon.client().preset.get().name()));
+			// Eigene Farben: der bunte Punkt zeigt die Farbwaehler und klappt den ersten auf
+			float[] custom = ctx.computeOnClient(mc -> ((IconScreen) mc.screen).presetCenter("Eigene"));
+			click(ctx, custom[0], custom[1], GLFW.GLFW_MOUSE_BUTTON_LEFT);
+			ctx.waitTicks(10);
+			assertEquals("CUSTOM", ctx.computeOnClient(mc -> Icon.client().preset.get().name()));
 			ctx.takeScreenshot("menu-colorpicker");
-			click(ctx, 300, 196, GLFW.GLFW_MOUSE_BUTTON_LEFT);
+			float[] violet = ctx.computeOnClient(mc -> ((IconScreen) mc.screen).presetCenter("Violett"));
+			click(ctx, violet[0], violet[1], GLFW.GLFW_MOUSE_BUTTON_LEFT);
+			ctx.waitTicks(4);
+			assertEquals("VIOLET", ctx.computeOnClient(mc -> Icon.client().preset.get().name()));
+			clickNav(ctx, "Start");
+			ctx.waitTicks(20);
 
 			// Gleiches Layout bei jeder GUI-Skalierung, angepasst an die Fenstergroesse
 			for (int scale = 1; scale <= 4; scale++) {

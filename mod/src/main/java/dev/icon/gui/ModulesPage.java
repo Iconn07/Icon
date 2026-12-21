@@ -16,39 +16,37 @@ import net.minecraft.client.input.KeyEvent;
 import org.lwjgl.glfw.GLFW;
 
 /**
- * Modul-Karten in zwei Spalten, rechts gleitet das Einstellungsfeld herein.
- * Linksklick schaltet, Rechtsklick oeffnet die Einstellungen, Mittelklick belegt die Taste.
+ * Module als Zeilen in zwei Spalten. Ein Klick auf den Pfeil (oder Rechtsklick) klappt die Einstellungen
+ * direkt in der Karte auf, die Karten darunter rutschen weich nach. Linksklick schaltet, Mittelklick belegt die Taste.
  */
 final class ModulesPage implements Page {
-	private static final float GAP = 12, CARD_H = 88, PANEL_W = 288;
+	private static final float GAP = 12, HEAD_H = 64, PAD = 18, FOOT_H = 46;
 
 	private final IconScreen screen;
-	private final SettingsView settings;
-	private final Map<Module, CardState> cards = new HashMap<>();
-	private final Anim panel = new Anim(0, 240);
+	private final Map<Module, Card> cards = new HashMap<>();
 	private final Scroll scroll = new Scroll();
-	private final Scroll panelScroll = new Scroll();
 	private Category category;
-	private Module selected, shownInPanel, bindingCard;
+	private Module expanded, binding;
+	private long revealUntil;
 	private String query = "";
 	private float x, y, w, h;
+	private double mouseX, mouseY;
+	private Card pressed;
 
-	private static final class CardState {
-		final Anim hover = new Anim(0, 180);
+	private static final class Card {
+		final Anim hover = new Anim(0, 160);
 		final Spring on = new Spring(420, 24);
-		final Spring press = new Spring(500, 22);
-		final Anim lx = new Anim(-1, 240), ly = new Anim(-1, 240), lw = new Anim(-1, 240);
-		float cx, cy, cw;
+		final Spring press = new Spring(520, 24);
+		final Spring open = new Spring(240, 26);
+		final Spring chevron = new Spring(320, 22);
+		final SettingsView view;
+		float cx, cy, cw, ch, bodyH;
 
-		void layout(float x, float y, float w) {
-			if (lx.target() == -1) { lx.snap(x); ly.snap(y); lw.snap(w); }
-			lx.set(x); ly.set(y); lw.set(w);
-		}
+		Card(IconScreen screen) { view = new SettingsView(screen); }
 	}
 
 	ModulesPage(IconScreen screen, Category category) {
 		this.screen = screen;
-		this.settings = new SettingsView(screen);
 		this.category = category;
 	}
 
@@ -58,27 +56,22 @@ final class ModulesPage implements Page {
 		category = c;
 		cards.clear();
 		scroll.reset();
-		bindingCard = null;
-		select(null);
+		binding = null;
+		expanded = null;
 	}
 
-	private void select(Module m) {
-		selected = m;
-		panel.set(m != null ? 1 : 0);
-		if (m != null) {
-			shownInPanel = m;
-			panelScroll.reset();
-		}
-	}
+	@Override public boolean staggered() { return true; }
 
 	@Override public void search(String q) {
 		query = q.trim().toLowerCase(Locale.ROOT);
-		settings.setHighlight(query);
 		cards.clear();
 		scroll.reset();
+		expanded = null;
 	}
 
 	boolean searching() { return !query.isEmpty(); }
+
+	String expandedId() { return expanded == null ? null : expanded.id(); }
 
 	List<Module> modules() {
 		if (query.isEmpty()) return Icon.modules().in(category);
@@ -101,200 +94,227 @@ final class ModulesPage implements Page {
 
 	@Override public String subtitle() {
 		int n = modules().size();
-		if (searching()) return n == 0 ? "Keine Treffer" : n + (n == 1 ? " Treffer" : " Treffer");
-		return n + (n == 1 ? " Modul" : " Module") + "  ·  Rechtsklick: Einstellungen  ·  Mittelklick: Taste";
+		if (searching()) return n == 0 ? "Keine Treffer" : n + " Treffer";
+		int on = 0;
+		for (Module m : modules()) if (m.isEnabled()) on++;
+		return n + (n == 1 ? " Modul" : " Module") + ", " + on + " an  ·  Rechtsklick oder Pfeil: Einstellungen  ·  Mittelklick: Taste";
 	}
 
-	private float gridWidth() {
-		return selected != null ? w - PANEL_W - GAP : w;
+	private Card card(Module m) {
+		return cards.computeIfAbsent(m, k -> {
+			Card c = new Card(screen);
+			c.view.setHighlight(query);
+			return c;
+		});
+	}
+
+	private float bodyHeight(Module m, Card st, float cw) {
+		return 13 + st.view.height(m.settings(), cw - 2 * PAD) + FOOT_H;
 	}
 
 	@Override public void render(Canvas c, float x, float y, float w, float h, double mx, double my) {
 		this.x = x; this.y = y; this.w = w; this.h = h;
 		this.mouseX = mx; this.mouseY = my;
-		float gw = gridWidth();
-		int cols = gw >= 480 ? 2 : 1;
-		float cw = (gw - GAP * (cols - 1)) / cols;
 		List<Module> list = modules();
-		int rows = (list.size() + cols - 1) / cols;
-		scroll.setMax(rows * (CARD_H + GAP) - GAP - h);
+		int cols = w >= 520 ? 2 : 1;
+		float cw = (w - GAP * (cols - 1)) / cols;
 		float sc = scroll.get();
-		float p0 = panel.get();
-		boolean inGrid = mx >= x && mx < x + w - (PANEL_W + GAP) * p0 && my >= y && my < y + h;
-		c.scissor(x - 16, y - 4, w + 32, h + 8);
-		if (list.isEmpty()) c.textCenter(searching() ? "Nichts gefunden." : "Keine Module in dieser Kategorie.", x + gw / 2, y + 40, Fonts.BODY, Theme.MUTED);
+		float[] colY = new float[cols];
 		for (int i = 0; i < list.size(); i++) {
 			Module m = list.get(i);
-			CardState st = cards.computeIfAbsent(m, k -> new CardState());
-			st.layout((i % cols) * (cw + GAP), (i / cols) * (CARD_H + GAP), cw);
-			st.cx = x + st.lx.get();
-			st.cy = y + st.ly.get() - sc;
-			st.cw = st.lw.get();
-			if (st.cy + CARD_H < y - 20 || st.cy > y + h + 20) continue;
-			boolean hover = inGrid && mx >= st.cx && mx < st.cx + st.cw && my >= st.cy && my < st.cy + CARD_H;
-			card(c, m, st, hover);
+			Card st = card(m);
+			int col = i % cols;
+			st.bodyH = bodyHeight(m, st, cw);
+			st.open.set(m == expanded ? 1 : 0);
+			st.chevron.set(m == expanded ? 1 : 0);
+			float open = Math.max(0, st.open.get());
+			st.cx = x + col * (cw + GAP);
+			st.cy = y + colY[col] - sc;
+			st.cw = cw;
+			st.ch = HEAD_H + st.bodyH * open;
+			colY[col] += st.ch + GAP;
+		}
+		float content = 0;
+		for (float v : colY) content = Math.max(content, v - GAP);
+		scroll.setMax(content - h);
+		// Aufgeklappte Karte ganz zeigen: waehrend sie waechst, scrollt die Seite mit
+		if (expanded != null && System.currentTimeMillis() < revealUntil) {
+			Card st = cards.get(expanded);
+			if (st != null) {
+				float top = st.cy + sc - y, bottom = top + HEAD_H + st.bodyH;
+				float target = scroll.target();
+				if (bottom - target > h) target = bottom - h + 4;
+				if (top < target) target = top;
+				if (target != scroll.target()) scroll.to(target);
+			}
+		}
+
+		boolean inside = mx >= x && mx < x + w && my >= y && my < y + h;
+		c.scissor(x - 16, y - 2, w + 32, h + 4);
+		if (list.isEmpty())
+			c.textCenter(searching() ? "Nichts gefunden." : "Keine Module in dieser Kategorie.", x + w / 2, y + 40, Fonts.BODY, Theme.MUTED);
+		for (int i = 0; i < list.size(); i++) {
+			Module m = list.get(i);
+			Card st = cards.get(m);
+			if (st.cy + st.ch < y - 20 || st.cy > y + h + 20) continue;
+			boolean hover = inside && Controls.in(mx, my, st.cx, st.cy, st.cw, st.ch);
+			screen.enter.begin(c, i);
+			card(c, m, st, hover, mx, my);
+			screen.enter.end(c);
 		}
 		c.endScissor();
-
-		float p = panel.get();
-		if (p > 0.01f && shownInPanel != null) panel(c, x + w - PANEL_W + (1 - p) * 40, y, PANEL_W, h, mx, my, p);
-		else if (p <= 0.01f && selected == null) shownInPanel = null;
 	}
 
-	private void card(Canvas c, Module m, CardState st, boolean hover) {
+	private float chevronX(Card st) { return st.cx + st.cw - PAD - Controls.SWITCH_W - 34; }
+
+	private void card(Canvas c, Module m, Card st, boolean hover, double mx, double my) {
 		boolean blocked = Access.isBlocked(m);
-		st.hover.set(hover && !blocked ? 1 : 0);
+		boolean headHover = hover && my < st.cy + HEAD_H;
+		st.hover.set(hover ? 1 : 0);
 		st.on.set(m.isEnabled() ? 1 : 0);
 		if (!st.press.initialized()) st.press.snap(1);
 		float hv = st.hover.get(), on = st.on.get(), pr = st.press.get();
-		float x = st.cx, y = st.cy, w = st.cw, h = CARD_H;
+		float open = Math.max(0, Math.min(1, st.open.get()));
+		float x = st.cx, y = st.cy, w = st.cw, h = st.ch;
 		float alphaOld = c.alpha;
-		c.alpha *= blocked ? 0.45f : 1;
+		c.alpha *= blocked ? 0.5f : 1;
 
-		// Druecken: Karte federt kurz zusammen
+		// Druecken: Kopf der Karte federt kurz zusammen
 		var pose = c.g.pose();
 		pose.pushMatrix();
-		float scale = pr * (1 + 0.012f * hv);
-		pose.translate(x + w / 2, y + h / 2);
-		pose.scale(scale, scale);
-		pose.translate(-(x + w / 2), -(y + h / 2));
+		float ps = open > 0.01f ? 1 : pr;
+		pose.translate(x + w / 2, y + HEAD_H / 2);
+		pose.scale(ps, ps);
+		pose.translate(-(x + w / 2), -(y + HEAD_H / 2));
 
-		if (hv > 0.01f) c.shadow(x, y + 6, w, h, Theme.R_CARD + 2, 20, Theme.alpha(Theme.accentA(), 0.22f * hv));
-		boolean sel = m == selected;
-		Controls.glass(c, x, y, w, h, Theme.R_CARD + 2, hv);
+		float r = Theme.R_CARD;
+		if (hv > 0.01f || open > 0.01f) c.shadow(x, y + 6, w, h, r, 20, Theme.alpha(0xFF000000, 0.3f * Math.max(hv, open)));
+		Controls.glass(c, x, y, w, h, r, Math.max(hv * 0.8f, open * 0.6f));
 		float onc = Math.max(0, Math.min(1, on));
-		if (onc > 0.01f) {
-			c.gradientH(x, y, w, h, Theme.R_CARD + 2, Theme.alpha(Theme.accentA(), 0.16f * onc), Theme.alpha(Theme.accentB(), 0.04f * onc));
-			c.borderGradientV(x, y, w, h, Theme.R_CARD + 2, 1, Theme.alpha(Theme.accentA(), 0.55f * onc), Theme.alpha(Theme.accentB(), 0.10f * onc));
-		}
-		if (sel) c.border(x, y, w, h, Theme.R_CARD + 2, 1.5f, Theme.alpha(Theme.TEXT, 0.55f));
-		// Lichtfleck folgt der Maus
-		if (hv > 0.01f) {
-			c.scissor(x + 1, y + 1, w - 2, h - 2);
-			float r = 70;
-			c.shadow((float) mouseX - r, (float) mouseY - r, 2 * r, 2 * r, r, r * 0.8f, Theme.alpha(0xFFFFFFFF, 0.07f * hv));
-			c.endScissor();
-		}
+		if (onc > 0.01f) c.gradientH(x, y, w, Math.min(h, HEAD_H), r, Theme.alpha(Theme.accentA(), 0.10f * onc), Theme.alpha(Theme.accentB(), 0.0f));
+		if (open > 0.01f) c.border(x, y, w, h, r, 1, Theme.alpha(0xFFFFFFFF, 0.10f * open));
 
-		float tx = x + 18;
-		float nameW = c.text(c.fit(m.name(), w - 110, Fonts.LABEL), tx, y + 16, Fonts.LABEL, Theme.TEXT);
+		float tx = x + PAD;
+		float nameW = c.text(c.fit(m.name(), w - 150, Fonts.LABEL), tx, y + 15, Fonts.LABEL, Theme.TEXT);
 		float bx = tx + nameW + 8;
-		if (m.restricted()) bx += Controls.chip(c, bx, y + 14, "Geschützt", Theme.alpha(Theme.accentB(), 0.18f), Theme.mix(Theme.accentB(), Theme.TEXT, 0.4f)) + 6;
-		if (m.compatHint() != null) Controls.chip(c, bx, y + 14, "!", Theme.alpha(Theme.WARN, 0.18f), Theme.WARN);
-		Controls.toggle(c, x + w - 18 - Controls.SWITCH_W, y + 15, on, !blocked, hv);
+		if (m.restricted()) bx += Controls.chip(c, bx, y + 13, "Geschützt", Theme.alpha(Theme.accentB(), 0.16f), Theme.mix(Theme.accentB(), Theme.TEXT, 0.45f)) + 5;
+		if (m.compatHint() != null) bx += Controls.chip(c, bx, y + 13, "!", Theme.alpha(Theme.WARN, 0.18f), Theme.WARN) + 5;
+		if (m.bind().get().isBound() && m != binding) Controls.chip(c, bx, y + 13, Input.name(m.bind().get()).getString(), 0x14FFFFFF, Theme.MUTED);
 
-		if (blocked) c.text(Access.NOT_GRANTED_HINT, tx, y + 38, Fonts.SMALL, Theme.WARN);
-		else {
+		float dw = w - PAD - 96;
+		if (m == binding) {
+			c.text(c.fit("Taste drücken…  Esc: abbrechen · Entf: löschen", dw, Fonts.SMALL), tx, y + 36, Fonts.SMALL, Theme.mix(Theme.accentA(), Theme.TEXT, 0.4f));
+		} else if (blocked) {
+			c.text(c.fit(Access.NOT_GRANTED_HINT, dw, Fonts.SMALL), tx, y + 36, Fonts.SMALL, Theme.WARN);
+		} else {
 			List<String> hits = matchingSettings(m);
-			if (!hits.isEmpty() && !matches(m)) c.text(c.fit("Einstellung: " + String.join(", ", hits), w - 36, Fonts.SMALL), tx, y + 38, Fonts.SMALL, Theme.mix(Theme.accentA(), Theme.TEXT, 0.5f));
-			else c.wrap(m.description(), tx, y + 37, w - 36, Fonts.SMALL, Theme.MUTED, 2);
+			String desc = !hits.isEmpty() && !matches(m) ? "Einstellung: " + String.join(", ", hits) : m.description();
+			if (searching()) desc = m.category().displayName() + "  ·  " + desc;
+			c.text(c.fit(desc, dw, Fonts.SMALL), tx, y + 36, Fonts.SMALL, !hits.isEmpty() && !matches(m) ? Theme.mix(Theme.accentA(), Theme.TEXT, 0.5f) : Theme.MUTED);
 		}
-		if (m == bindingCard) {
-			Controls.chip(c, tx, y + h - 26, "Taste drücken…  Esc: abbrechen · Entf: löschen", Theme.alpha(Theme.accentA(), 0.4f), Theme.TEXT);
-		} else if (m.bind().get().isBound()) {
-			Controls.chip(c, tx, y + h - 26, Input.name(m.bind().get()).getString(), 0x14FFFFFF, Theme.MUTED);
-		}
-		if (searching()) c.textRight(m.category().displayName(), x + w - 18, y + h - 24, Fonts.SMALL, Theme.FAINT);
+
+		// Pfeil dreht sich beim Aufklappen
+		float chx = chevronX(st), chy = y + (HEAD_H - 16) / 2;
+		boolean chHover = headHover && Controls.in(mx, my, chx - 6, y, 28, HEAD_H);
+		if (chHover) c.rect(chx - 4, chy - 4, 24, 24, 12, 0x14FFFFFF);
+		float rot = (float) Math.PI * Math.max(-0.1f, Math.min(1.1f, st.chevron.get()));
+		pose.pushMatrix();
+		pose.translate(chx + 8, chy + 8);
+		pose.rotate(rot);
+		pose.translate(-(chx + 8), -(chy + 8));
+		Icons.draw(c, Icons.Kind.CHEVRON, chx, chy, 16, chHover || open > 0.5f ? Theme.TEXT : Theme.FAINT);
+		pose.popMatrix();
+		Controls.toggle(c, x + w - PAD - Controls.SWITCH_W, y + (HEAD_H - Controls.SWITCH_H) / 2, on, !blocked, headHover ? 1 : hv * 0.5f);
 		pose.popMatrix();
 
+		// Aufgeklappter Teil: Einstellungen, darunter Zuruecksetzen
+		if (open > 0.005f) {
+			float by = y + HEAD_H;
+			float old = c.alpha;
+			c.alpha *= Math.min(1, open * 1.6f);
+			c.scissor(x, by, w, h - HEAD_H);
+			c.rect(x + PAD, by, w - 2 * PAD, 1, 0, Theme.LINE);
+			boolean in = hover && my >= by;
+			st.view.render(c, m.settings(), x + PAD, by + 12, w - 2 * PAD, mx, my, in);
+			float fy = by + st.bodyH - FOOT_H + 4;
+			boolean rh = in && Controls.in(mx, my, x + PAD, fy, 116, 28);
+			Controls.button(c, x + PAD, fy, 116, 28, "Zurücksetzen", rh ? 1 : 0, false);
+			if (rh) screen.setTooltip("Alle Einstellungen dieses Moduls auf Standard, Modul aus.");
+			if (m.compatHint() != null) c.text(c.fit(m.compatHint(), w - 2 * PAD - 130, Fonts.SMALL), x + PAD + 128, fy + 9, Fonts.SMALL, Theme.WARN);
+			c.endScissor();
+			c.alpha = old;
+		}
+
 		c.alpha = alphaOld;
-		if (hover) {
+		if (headHover) {
 			if (blocked) screen.setTooltip(Access.NOT_GRANTED_HINT + ". Geschützte Module laufen nur im Singleplayer, auf einem Server auf diesem PC oder mit Freigabe durch IconLab.");
+			else if (chHover) screen.setTooltip(open > 0.5f ? "Einstellungen zuklappen" : "Einstellungen aufklappen");
 			else if (m.compatHint() != null) screen.setTooltip(m.compatHint());
+			else if (c.width(m.description(), Fonts.SMALL) > w - PAD - 96) screen.setTooltip(m.description());
 		}
 	}
 
-	private double mouseX, mouseY;
-
-	private void panel(Canvas c, float px, float py, float pw, float ph, double mx, double my, float p) {
-		Module m = shownInPanel;
-		float alphaOld = c.alpha;
-		c.alpha *= p;
-		c.shadow(px - 4, py + 8, pw, ph, Theme.R_CARD + 2, 24, 0x66000000);
-		c.rect(px, py, pw, ph, Theme.R_CARD + 2, Theme.alpha(Theme.tint(), 0.86f));
-		c.gradientV(px, py, pw, 80, Theme.R_CARD + 2, 0x0FFFFFFF, 0x00FFFFFF);
-		c.borderGradientV(px, py, pw, ph, Theme.R_CARD + 2, 1, 0x40FFFFFF, 0x0DFFFFFF);
-		float pad = 18;
-		c.scissor(px, py + 1, pw, ph - 2);
-		float sc = panelScroll.get();
-		float cy = py + pad - sc;
-		c.text(c.fit(m.name(), pw - 2 * pad - 30, Fonts.TITLE), px + pad, cy, Fonts.TITLE, Theme.TEXT);
-		boolean closeHover = mx >= px + pw - pad - 18 && mx < px + pw - pad + 2 && my >= cy - 2 && my < cy + 18;
-		if (closeHover) c.rect(px + pw - pad - 16, cy - 3, 20, 20, 10, 0x1AFFFFFF);
-		Icons.draw(c, Icons.Kind.CLOSE, px + pw - pad - 14, cy - 1, 16, closeHover ? Theme.TEXT : Theme.MUTED);
-		cy += 22;
-		cy += c.wrap(m.description(), px + pad, cy, pw - 2 * pad, Fonts.SMALL, Theme.MUTED, 4) * Fonts.SMALL.lineHeight() + 6;
-		if (Access.isBlocked(m)) {
-			c.text(Access.NOT_GRANTED_HINT, px + pad, cy, Fonts.SMALL, Theme.WARN);
-			cy += 16;
-		}
-		if (m.compatHint() != null) {
-			cy += c.wrap(m.compatHint(), px + pad, cy, pw - 2 * pad, Fonts.SMALL, Theme.WARN, 3) * Fonts.SMALL.lineHeight() + 4;
-		}
-		boolean resetHover = mx >= px + pad && mx < px + pad + 120 && my >= cy && my < cy + 26;
-		Controls.button(c, px + pad, cy, 120, 26, "Alles zurücksetzen", resetHover ? 1 : 0, false);
-		resetY = cy;
-		cy += 38;
-		settingsTop = cy;
-		boolean inside = mx >= px && mx < px + pw && my >= py && my < py + ph;
-		settings.render(c, m.settings(), px + pad, cy, pw - 2 * pad, mx, my, inside);
-		float content = cy + sc - py + settings.height(m.settings()) + pad;
-		panelScroll.setMax(content - ph);
-		c.endScissor();
-		c.alpha = alphaOld;
-		panelX = px;
+	private void toggleExpand(Module m) {
+		expanded = expanded == m ? null : m;
+		revealUntil = expanded != null ? System.currentTimeMillis() + 700 : 0;
+		Sounds.click(expanded != null ? 1.1f : 0.95f);
 	}
-
-	private float panelX, resetY, settingsTop;
 
 	@Override public boolean mouseClicked(double mx, double my, int button) {
-		if (bindingCard != null) {
-			if (button >= GLFW.GLFW_MOUSE_BUTTON_MIDDLE) bindingCard.bind().set(Bind.mouse(button));
-			bindingCard = null;
+		if (binding != null) {
+			if (button >= GLFW.GLFW_MOUSE_BUTTON_MIDDLE) binding.bind().set(Bind.mouse(button));
+			binding = null;
 			return true;
 		}
-		if (selected != null && (settings.capturing() || mx >= panelX)) {
-			if (settings.capturing()) return settings.mouseClicked(selected.settings(), mx, my, button);
-			float pad = 18;
-			if (mx >= panelX + PANEL_W - pad - 18 && my < y + pad + 20) {
-				select(null);
-				return true;
-			}
-			if (button == 0 && mx >= panelX + pad && mx < panelX + pad + 120 && my >= resetY && my < resetY + 26) {
-				selected.resetAll();
-				screen.showBanner(selected.name() + " zurückgesetzt");
-				return true;
-			}
-			if (settings.mouseClicked(selected.settings(), mx, my, button)) return true;
-			return mx >= panelX;
+		if (expanded != null) {
+			Card st = cards.get(expanded);
+			if (st != null && st.view.capturing()) return st.view.mouseClicked(expanded.settings(), mx, my, button);
 		}
+		if (my < y || my > y + h) return false;
 		for (Module m : modules()) {
-			CardState st = cards.get(m);
-			if (st == null || mx < st.cx || mx >= st.cx + st.cw || my < st.cy || my >= st.cy + CARD_H) continue;
-			if (my < y || my > y + h) return false;
-			st.press.set(0.96f);
-			pressed = st;
-			screen.ripple(mx, my, st.cx, st.cy, st.cw, CARD_H);
-			switch (button) {
-				case GLFW.GLFW_MOUSE_BUTTON_LEFT -> {
-					if (Access.isBlocked(m)) screen.showBanner(Access.NOT_GRANTED_HINT);
-					else m.toggle();
+			Card st = cards.get(m);
+			if (st == null || !Controls.in(mx, my, st.cx, st.cy, st.cw, st.ch)) continue;
+			if (my < st.cy + HEAD_H) {
+				st.press.set(0.975f);
+				pressed = st;
+				screen.ripple(mx, my, st.cx, st.cy, st.cw, HEAD_H);
+				boolean onChevron = mx >= chevronX(st) - 6 && mx < chevronX(st) + 22;
+				switch (button) {
+					case GLFW.GLFW_MOUSE_BUTTON_LEFT -> {
+						if (onChevron) toggleExpand(m);
+						else if (Access.isBlocked(m)) screen.showBanner(Access.NOT_GRANTED_HINT);
+						else {
+							m.toggle();
+							Sounds.click(m.isEnabled() ? 1.15f : 0.9f);
+						}
+					}
+					case GLFW.GLFW_MOUSE_BUTTON_RIGHT -> toggleExpand(m);
+					case GLFW.GLFW_MOUSE_BUTTON_MIDDLE -> binding = m;
+					default -> {}
 				}
-				case GLFW.GLFW_MOUSE_BUTTON_RIGHT -> select(selected == m ? null : m);
-				case GLFW.GLFW_MOUSE_BUTTON_MIDDLE -> bindingCard = m;
-				default -> {}
+				return true;
 			}
+			if (m != expanded) return true;
+			float fy = st.cy + HEAD_H + st.bodyH - FOOT_H + 4;
+			if (button == 0 && Controls.in(mx, my, st.cx + PAD, fy, 116, 28)) {
+				m.resetAll();
+				Sounds.click(0.9f);
+				screen.showBanner(m.name() + " zurückgesetzt");
+				return true;
+			}
+			st.view.mouseClicked(m.settings(), mx, my, button);
 			return true;
 		}
 		return false;
 	}
 
-	@Override public boolean mouseDragged(double mx, double my) { return settings.mouseDragged(mx, my); }
-
-	private CardState pressed;
+	@Override public boolean mouseDragged(double mx, double my) {
+		Card st = expanded != null ? cards.get(expanded) : null;
+		return st != null && st.view.mouseDragged(mx, my);
+	}
 
 	@Override public void mouseReleased() {
-		settings.mouseReleased();
+		for (Card st : cards.values()) st.view.mouseReleased();
 		if (pressed != null) {
 			pressed.press.set(1);
 			pressed = null;
@@ -302,33 +322,37 @@ final class ModulesPage implements Page {
 	}
 
 	@Override public boolean mouseScrolled(double mx, double my, double amount) {
-		if (selected != null && mx >= panelX) panelScroll.by(amount);
-		else scroll.by(amount);
+		scroll.by(amount);
 		return true;
 	}
 
 	@Override public boolean keyPressed(KeyEvent e) {
-		if (bindingCard != null) {
-			if (e.key() == GLFW.GLFW_KEY_DELETE || e.key() == GLFW.GLFW_KEY_BACKSPACE) bindingCard.bind().set(Bind.NONE);
-			else if (e.key() != GLFW.GLFW_KEY_ESCAPE) bindingCard.bind().set(Bind.key(e.key()));
-			bindingCard = null;
+		if (binding != null) {
+			if (e.key() == GLFW.GLFW_KEY_DELETE || e.key() == GLFW.GLFW_KEY_BACKSPACE) binding.bind().set(Bind.NONE);
+			else if (e.key() != GLFW.GLFW_KEY_ESCAPE) binding.bind().set(Bind.key(e.key()));
+			binding = null;
 			return true;
 		}
-		if (settings.keyPressed(e)) return true;
-		if (e.key() == GLFW.GLFW_KEY_ESCAPE && selected != null) {
-			select(null);
+		Card st = expanded != null ? cards.get(expanded) : null;
+		if (st != null && st.view.keyPressed(e)) return true;
+		if (e.key() == GLFW.GLFW_KEY_ESCAPE && expanded != null) {
+			toggleExpand(expanded);
 			return true;
 		}
 		return false;
 	}
 
-	@Override public boolean capturesKeys() { return bindingCard != null || settings.capturing(); }
+	@Override public boolean capturesKeys() {
+		if (binding != null) return true;
+		Card st = expanded != null ? cards.get(expanded) : null;
+		return st != null && st.view.capturing();
+	}
 
-	/** Fuer Spieltests: Mitte der Karte eines Moduls (Design-Koordinaten) oder null. */
+	/** Fuer Spieltests: Mitte des Kopfes der Karte eines Moduls (Design-Koordinaten) oder null. */
 	float[] cardCenter(String id) {
 		Module m = Icon.modules().get(id);
 		if (!modules().contains(m)) return null;
-		CardState st = cards.get(m);
-		return st == null ? null : new float[] {st.cx + st.cw / 2, st.cy + CARD_H / 2};
+		Card st = cards.get(m);
+		return st == null ? null : new float[] {st.cx + st.cw / 2, st.cy + HEAD_H / 2};
 	}
 }

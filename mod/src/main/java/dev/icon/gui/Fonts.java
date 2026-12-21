@@ -9,7 +9,11 @@ import net.minecraft.resources.Identifier;
  * So entspricht ein Glyphen-Pixel genau einem Bildschirm-Pixel.
  */
 public enum Fonts {
-	SMALL("small", 9), BODY("body", 10), LABEL("label", 10), TITLE("title", 13), HEAD("head", 17);
+	SMALL("small", 9), BODY("body", 10), LABEL("label", 10), TITLE("title", 13), HEAD("head", 17),
+	/** Seitentitel und Kennzahlen. */
+	HERO("hero", 22),
+	/** Grosse Zahlen (Ring, FPS). */
+	NUMBER("number", 30);
 
 	/** Eigene Klasse, weil Enum-Konstruktoren vor den statischen Feldern des Enums laufen. */
 	static final class Steps {

@@ -8,8 +8,8 @@ Anti-Cheat des Testservers: wird in Phase 5 festgelegt.
 | 0 | Werkzeuge, Projekt (`mod/` + `plugin/`), Mod-Analyse | erledigt (Build grün, `MODS.md`) – wartet auf Test beim Nutzer |
 | 1 | Leere Mod, Rechtsshift öffnet Fenster | erledigt (GameTest grün, auch mit 20 Standard-Mods) – wartet auf Test beim Nutzer |
 | 2 | Modulsystem, Einstellungen, Config, Freunde | erledigt (27 Unit-Tests, Spieltest grün, auch mit 20 Standard-Mods) – wartet auf Test beim Nutzer |
-| 3 | Design und Animationen | erledigt (Spieltest grün, auch mit 20 Standard-Mods) – wartet auf Test beim Nutzer |
-| 4 | HUD und HUD-Editor | offen |
+| 3 | Design und Animationen (3.2: Startseite, Statistik, aufklappende Module) | erledigt (30 Unit-Tests, Spieltest grün, auch mit 20 Standard-Mods) – wartet auf Test beim Nutzer |
+| 4 | HUD und HUD-Editor (Tastenanzeige, FPS, Ping, CPS, Koordinaten, aktive Module) | offen |
 | 5 | IconLab mit Freigabe | offen |
 | 6 | Mace | offen |
 | 7 | Elytra | offen |
@@ -17,7 +17,7 @@ Anti-Cheat des Testservers: wird in Phase 5 festgelegt.
 | 9 | Spear | offen |
 | 10 | Combat | offen |
 | 11 | Crystal | offen |
-| 12 | Movement, Render, Kosmetik, Hauptmenü | offen |
+| 12 | Movement, Render, Effekte und Kosmetik (siehe unten), Hauptmenü | offen |
 | 13 | IconLab-Bericht, Leistung, Aufräumen | offen |
 
 ## Phase 0/1 erledigt
@@ -50,9 +50,24 @@ Anti-Cheat des Testservers: wird in Phase 5 festgelegt.
 - [x] Tab "Mods": Symbole, Einstellungen anderer Mods öffnen (über Mod Menu oder direkt über deren modmenu-Einstieg), Esc führt zurück
 - [x] Tab "Einstellungen" für Icon selbst
 - [x] Screenshots bei GUI-Skalierung 1–4 und 720p/1080p/1440p geprüft
-- [x] 3.1 Feinschliff: flüssige Glas-Pille (Feder), Klick-Welle und Drück-Effekt, Lichtfleck unter der Maus, wanderndes Leuchten hinter dem Glas, eigene Linien-Symbole, Farbschemata (Aurora, Ozean, Sunset, Minze, Mono, Eigene), Hintergrund-Tönung, Glas-Deckkraft
+- [x] 3.1 Feinschliff: flüssige Glas-Pille (Feder), Klick-Welle und Drück-Effekt, Lichtfleck unter der Maus, wanderndes Leuchten hinter dem Glas, eigene Linien-Symbole, Farbschemata, Hintergrund-Tönung, Glas-Deckkraft
 - [x] Mods ohne Einstellungsseite: passende Konfig-Datei in config/ öffnen
+- [x] 3.2 nach dem Video des Nutzers (ohne den schweren Wolken-/Himmelseffekt am Ende):
+  - ruhiger dunkler Look, dezente Kanten, Akzent sparsam; Akzentfarbe als Farbpunkte (9 Farben + Eigene)
+  - Startseite: Begrüßung, Spielerkarte (Kopf, Online-Puls, Sitzung/Heute/Tage in Folge, FPS-Kurve), Modul-Ring mit Kategorien, aktive Module zum Schalten, Konfig, Freunde, Tasten
+  - Statistik-Seite: eigener Skin in 3D (drehbar), Heute/Gesamt/Sitzungen, Spielzeit 7 Tage, Aktivität 12 Wochen, meistgenutzte Module (nur lokal in `config/icon/stats.json`)
+  - Module als Zeilen, Einstellungen klappen in der Karte auf (Feder), Esc klappt zu
+  - Einstellungen in Abschnitten: Darstellung, Animation, Klang, Steuerung (öffnet Minecrafts Tastenbelegung)
+  - Größe Klein/Normal/Groß/Sehr groß, UI-Klänge mit Lautstärke, Auswahl mit Pfeilen bei vielen Optionen
+  - Animationen: Karten erscheinen gestaffelt, Zahlen zählen hoch, Ring und Balken füllen sich, Kurve baut sich auf, Hover hebt an, Tooltip mit Verzögerung
 - [ ] Nutzer: im Spiel getestet
+
+## Ideen aus den Videos (geplant, Umsetzung in den Phasen)
+Alles offen sichtbar, nichts davon verschafft einen Kampfvorteil; schwere Effekte schalten sich aus, wenn Iris-Shader aktiv sind.
+- Phase 4 HUD: Tastenanzeige (WASD, Leertaste, LMB/RMB mit CPS), FPS, Ping, Koordinaten, Liste aktiver Module, Rüstung; HUD-Editor zum Verschieben
+- Phase 12 Effekte: Sprungkreise, Treffer- und Kill-Effekte (Partikel, Schockwelle), Leuchten um Spieler, Bloom, Handleuchten, Schwebepartikel
+- Phase 12 Kosmetik: eigene Schwert-/Messer-Modelle (eigene Grafiken), Flügel, Umhang
+- Bewusst nicht: schwerer Wolken-/Himmelseffekt (vom Nutzer abgewählt)
 
 ## Bewusst verschoben
 - Gemeinsame Dienste (Zielauswahl, Rotation, Inventar, Schaden) mit Prioritäten → Phase 6, beim ersten Modul, das sie nutzt

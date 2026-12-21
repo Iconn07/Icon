@@ -20,6 +20,14 @@ final class Scroll {
 		anim.set(target);
 	}
 
+	/** Scrollt weich auf eine Position (wird auf den gueltigen Bereich begrenzt). */
+	void to(float t) {
+		target = Math.max(0, Math.min(max, t));
+		anim.set(target);
+	}
+
+	float target() { return target; }
+
 	void reset() {
 		target = 0;
 		anim.snap(0);

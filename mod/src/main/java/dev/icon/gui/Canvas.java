@@ -127,6 +127,20 @@ public final class Canvas {
 		text(s, cx - width(s, f) / 2, y, f, color);
 	}
 
+	/** Kleine Ueberschrift in Grossbuchstaben mit Sperrung. Gibt die Breite zurueck. */
+	public float caps(String s, float x, float y, int color) {
+		String u = s.toUpperCase(java.util.Locale.GERMAN);
+		float cx = x;
+		for (int i = 0; i < u.length(); ) {
+			int cp = u.codePointAt(i);
+			String ch = new String(Character.toChars(cp));
+			text(ch, cx, y, Fonts.SMALL, color);
+			cx += width(ch, Fonts.SMALL) + 1.1f;
+			i += Character.charCount(cp);
+		}
+		return cx - x - 1.1f;
+	}
+
 	/** Kuerzt Text mit "..." auf eine Breite. */
 	public String fit(String s, float maxWidth, Fonts f) {
 		if (width(s, f) <= maxWidth) return s;
@@ -179,6 +193,17 @@ public final class Canvas {
 		g.pose().translate(snap(x), snap(y));
 		g.pose().scale(size / 16f, size / 16f);
 		g.renderItem(stack, 0, 0);
+		g.pose().popMatrix();
+	}
+
+	/** Linie mit runden Enden. */
+	public void line(float x1, float y1, float x2, float y2, float width, int color) {
+		float dx = x2 - x1, dy = y2 - y1;
+		float len = (float) Math.sqrt(dx * dx + dy * dy);
+		g.pose().pushMatrix();
+		g.pose().translate(x1, y1);
+		g.pose().rotate((float) Math.atan2(dy, dx));
+		rect(-width / 2, -width / 2, len + width, width, width / 2, color);
 		g.pose().popMatrix();
 	}
 

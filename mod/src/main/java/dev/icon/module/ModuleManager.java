@@ -44,8 +44,11 @@ public final class ModuleManager {
 	}
 
 	/** Meldet jedes Ein- oder Ausschalten (fuer Toasts). */
+	private final List<java.util.function.Consumer<Module>> toggleListeners = new ArrayList<>();
+
 	public void onToggle(java.util.function.Consumer<Module> listener) {
-		for (Module m : modules) m.onToggle(listener);
+		toggleListeners.add(listener);
+		for (Module m : modules) m.onToggle(x -> toggleListeners.forEach(l -> l.accept(x)));
 	}
 
 	/** Nur fuer Tests: andere Freigabe-Regel. */
