@@ -9,7 +9,7 @@ Anti-Cheat des Testservers: wird in Phase 5 festgelegt.
 | 1 | Leere Mod, Rechtsshift öffnet Fenster | erledigt (GameTest grün, auch mit 20 Standard-Mods) – wartet auf Test beim Nutzer |
 | 2 | Modulsystem, Einstellungen, Config, Freunde | erledigt (27 Unit-Tests, Spieltest grün, auch mit 20 Standard-Mods) – wartet auf Test beim Nutzer |
 | 3 | Design und Animationen (3.2: Startseite, Statistik, aufklappende Module) | erledigt (30 Unit-Tests, Spieltest grün, auch mit 20 Standard-Mods) – wartet auf Test beim Nutzer |
-| 4 | HUD und HUD-Editor (Tastenanzeige, FPS, Ping, CPS, Koordinaten, aktive Module) | offen |
+| 4 | HUD und HUD-Editor (11 Anzeigen, Editor mit Einrasten) | erledigt (41 Unit-Tests, Spieltest grün, auch mit 20 Standard-Mods) – wartet auf Test beim Nutzer |
 | 5 | IconLab mit Freigabe | offen |
 | 6 | Mace | offen |
 | 7 | Elytra | offen |
@@ -62,9 +62,17 @@ Anti-Cheat des Testservers: wird in Phase 5 festgelegt.
   - Animationen: Karten erscheinen gestaffelt, Zahlen zählen hoch, Ring und Balken füllen sich, Kurve baut sich auf, Hover hebt an, Tooltip mit Verzögerung
 - [ ] Nutzer: im Spiel getestet
 
+## Phase 4 erledigt
+- [x] HUD-Elemente sind freie Module (Kategorie HUD) mit Größe, Hintergrund, Taste; Position pro Profil gespeichert
+- [x] Position: Anker an Ecke/Kante/Mitte + Abstand, Größe folgt der GUI-Skalierung, bleibt immer auf dem Bildschirm
+- [x] HUD-Editor: ziehen, Einrasten an Rand/Mitte/anderen Elementen mit Hilfslinien, Shift = frei, Mausrad = Größe, Rechtsklick = Einstellungen, R = zurücksetzen, Liste zum An/Aus
+- [x] Einstieg: Startseite (HUD-Karte), Kategorie HUD (Leiste oben), eigene Taste (frei belegbar)
+- [x] Anzeigen: Modulliste, FPS, Ping, CPS, Koordinaten (Richtung, Nether), Tastenanzeige, Rüstung, Effekte (ersetzt Vanilla), Angriffs-Cooldown, Ziel-Anzeige, Zähler (Totem, Perle, Windkugel)
+- [x] F1 blendet aus, F3 hat Vorrang; Panik-Taste lässt Anzeigen an
+- [x] Toasts neu: Pillen oben in der Mitte
+
 ## Ideen aus den Videos (geplant, Umsetzung in den Phasen)
 Alles offen sichtbar, nichts davon verschafft einen Kampfvorteil; schwere Effekte schalten sich aus, wenn Iris-Shader aktiv sind.
-- Phase 4 HUD: Tastenanzeige (WASD, Leertaste, LMB/RMB mit CPS), FPS, Ping, Koordinaten, Liste aktiver Module, Rüstung; HUD-Editor zum Verschieben
 - Phase 12 Effekte: Sprungkreise, Treffer- und Kill-Effekte (Partikel, Schockwelle), Leuchten um Spieler, Bloom, Handleuchten, Schwebepartikel
 - Phase 12 Kosmetik: eigene Schwert-/Messer-Modelle (eigene Grafiken), Flügel, Umhang
 - Bewusst nicht: schwerer Wolken-/Himmelseffekt (vom Nutzer abgewählt)

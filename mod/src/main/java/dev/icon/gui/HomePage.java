@@ -40,7 +40,7 @@ final class HomePage implements Page {
 
 	@Override public void onShow() {
 		active.clear();
-		for (Module m : Icon.modules().all()) if (m.isEnabled()) active.add(m);
+		for (Module m : Icon.modules().all()) if (m.isEnabled() && m.category() != Category.HUD) active.add(m);
 	}
 
 	@Override public String title() {
@@ -177,8 +177,13 @@ final class HomePage implements Page {
 
 	private void modules(Canvas c, float x, float y, float w, float h, double mx, double my) {
 		Controls.card(c, x, y, w, h, "Module", 0);
-		int total = Icon.modules().all().size(), on = 0;
-		for (Module m : Icon.modules().all()) if (m.isEnabled()) on++;
+		// Anzeigen (HUD) zaehlen hier nicht mit, sie haben ihre eigene Karte
+		int total = 0, on = 0;
+		for (Module m : Icon.modules().all()) {
+			if (m.category() == Category.HUD) continue;
+			total++;
+			if (m.isEnabled()) on++;
+		}
 		float p = screen.enter.slow(2);
 		float cx = x + 18 + 58, cy = y + 40 + (h - 40) / 2 - 4, r = 58;
 		int lit = total == 0 ? 0 : Math.round(DASHES * on / (float) total * p);
@@ -314,7 +319,7 @@ final class HomePage implements Page {
 		if (linkCard(c, x, y, w, h, "HUD", "hud", mx, my, () -> screen.openHudEditor())) screen.setTooltip("Anzeigen verschieben, Größe und Aussehen ändern");
 		int on = HudEditorScreen.enabledCount(), all = dev.icon.hud.Hud.elements().size();
 		c.text("Bearbeiten", x + 18, y + 38, Fonts.TITLE, Theme.TEXT);
-		c.text(on + " von " + all + " Anzeigen an  ·  ziehen und einrasten", x + 18, y + 60, Fonts.SMALL, Theme.MUTED);
+		c.text(c.fit(on + " von " + all + " Anzeigen an", w - 36, Fonts.SMALL), x + 18, y + 60, Fonts.SMALL, Theme.MUTED);
 	}
 
 	@Override public boolean mouseClicked(double mx, double my, int button) {
