@@ -1,0 +1,5 @@
+[16:31:48] [Test worker/WARN]: Datei Standard.json konnte nicht gelesen werden: Kein gueltiges JSON: java.io.EOFException: End of input at line 1 column 9 path $.kaputt
+[16:31:48] [Test worker/WARN]: Profil Standard war beschaedigt, gesichert als Standard.json.broken-20261221-163148
+[16:31:48] [Test worker/WARN]: Datei icon.json konnte nicht gelesen werden: Kein gueltiges JSON: java.io.EOFException: End of input at line 1 column 5 path $[2]
+[16:31:48] [Test worker/WARN]: friends.json beschaedigt, wird gesichert: Kein gueltiges JSON: com.google.gson.stream.MalformedJsonException: Expected name at line 1 column 2 path $.
+See https://github.com/google/gson/blob/main/Troubleshooting.md#malformed-json
