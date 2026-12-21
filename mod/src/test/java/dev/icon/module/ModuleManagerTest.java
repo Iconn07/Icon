@@ -70,6 +70,15 @@ class ModuleManagerTest {
 		assertFalse(a.isEnabled() || b.isEnabled() || a.isRunning() || b.isRunning());
 	}
 
+	@Test void disableAllKeepsHud() {
+		ModuleManager mm = new ModuleManager();
+		Module hud = new Module("hud", "HUD", "Test", Category.HUD, false) {};
+		mm.register(hud);
+		hud.setEnabled(true);
+		mm.disableAll();
+		assertTrue(hud.isEnabled());
+	}
+
 	@Test void duplicateIdsRejected() {
 		ModuleManager mm = new ModuleManager();
 		mm.register(new TestModule("a", false));

@@ -23,7 +23,7 @@ import org.lwjgl.glfw.GLFW;
 public final class IconScreen extends Screen {
 	static final float W = 860, H = 520, SIDEBAR = 200, CONTENT_X = 224, PAD = 24, HEADER_H = 88;
 	private static final float NAV_X = 12, NAV_TOP = 74, NAV_GAP = 2, LABEL_H = 26, SEARCH_W = 220, FOOT_H = 52;
-	private static final long BANNER_MS = 3500, TOOLTIP_DELAY_MS = 280;
+	private static final long BANNER_MS = 3500;
 
 	enum Nav { HOME, MODULES, PLAYER, PROFILES, FRIENDS, MODS, CLIENT }
 
@@ -55,12 +55,11 @@ public final class IconScreen extends Screen {
 	private final long born = System.nanoTime();
 	private final Anim pageFade = new Anim(1, 180);
 	private final Anim bannerAnim = new Anim(0, 180);
-	private final Anim tooltipAnim = new Anim(0, 140);
 	private final String version;
 	private Nav nav;
 	private boolean closing;
-	private String tooltip, shownTooltip, banner = "";
-	private long bannerUntil, tooltipSince;
+	private String banner = "";
+	private long bannerUntil;
 	private boolean dragging;
 	private double dragX, dragY;
 	private float offX, offY;
@@ -95,9 +94,18 @@ public final class IconScreen extends Screen {
 		if (problem != null) showBanner(problem);
 	}
 
-	void setTooltip(String text) {
-		if (text != null && !text.isEmpty()) tooltip = text;
+	void setTooltip(String text) { tip.set(text); }
+
+	/** Fuer Spieltests. */
+	public void openHudEditorForTest() { openHudEditor(); }
+
+	/** Oeffnet den HUD-Editor; "Fertig" fuehrt hierher zurueck. */
+	void openHudEditor() {
+		Sounds.click(1.05f);
+		minecraft.setScreen(new HudEditorScreen(this));
 	}
+
+	final Tooltip tip = new Tooltip();
 
 	/** Klick-Welle in einem Feld (Design-Koordinaten). */
 	void ripple(double x, double y, float bx, float by, float bw, float bh) { ripples.add(x, y, bx, by, bw, bh); }
@@ -246,7 +254,7 @@ public final class IconScreen extends Screen {
 			finishClose();
 			return;
 		}
-		tooltip = null;
+		tip.clear();
 		double mx = canvas.toX(mouseXi), my = canvas.toY(mouseYi);
 
 		// Einblenden: Deckkraft und Feder-Skalierung um die Fenstermitte
@@ -275,7 +283,7 @@ public final class IconScreen extends Screen {
 		canvas.alpha = o;
 		ripples.render(canvas);
 		banner(canvas);
-		tooltip(canvas, mx, my);
+		tip.render(canvas, mx, my, W, H, dragging);
 		canvas.end();
 		g.pose().popMatrix();
 	}
@@ -411,37 +419,6 @@ public final class IconScreen extends Screen {
 		c.border(bx, by, bw, 34, 17, 1, 0x26FFFFFF);
 		c.rect(bx + 14, by + 14, 6, 6, 3, Theme.accentA());
 		c.text(c.fit(banner, bw - 44, Fonts.BODY), bx + 28, by + (34 - Fonts.BODY.lineHeight()) / 2, Fonts.BODY, Theme.TEXT);
-		c.alpha = old;
-	}
-
-	/** Tooltip erscheint nach kurzer Verzoegerung und blendet weich ein. */
-	private void tooltip(Canvas c, double mx, double my) {
-		long now = System.currentTimeMillis();
-		if (tooltip == null || dragging) {
-			shownTooltip = null;
-			tooltipAnim.snap(0);
-			return;
-		}
-		if (!tooltip.equals(shownTooltip)) {
-			shownTooltip = tooltip;
-			tooltipSince = now;
-			tooltipAnim.snap(0);
-		}
-		if (now - tooltipSince < TOOLTIP_DELAY_MS && !Anim.reduced()) return;
-		tooltipAnim.set(1);
-		float a = tooltipAnim.get();
-		float old = c.alpha;
-		c.alpha = old * a;
-		float maxW = 260, pad = 10;
-		float tw = Math.min(maxW, c.width(tooltip, Fonts.SMALL) + 1);
-		float th = c.wrapLines(tooltip, tw, Fonts.SMALL, 6) * Fonts.SMALL.lineHeight();
-		float x = (float) mx + 14, y = (float) my + 14 + (1 - a) * 4;
-		if (x + tw + 2 * pad > W) x = (float) mx - tw - 2 * pad - 8;
-		if (y + th + 2 * pad > H) y = H - th - 2 * pad;
-		c.shadow(x, y + 4, tw + 2 * pad, th + 2 * pad, 10, 14, 0x99000000);
-		c.rect(x, y, tw + 2 * pad, th + 2 * pad, 10, Theme.mix(Theme.tint(), 0xFF26262C, 0.7f));
-		c.border(x, y, tw + 2 * pad, th + 2 * pad, 10, 1, 0x1FFFFFFF);
-		c.wrap(tooltip, x + pad, y + pad, tw, Fonts.SMALL, Theme.TEXT, 6);
 		c.alpha = old;
 	}
 

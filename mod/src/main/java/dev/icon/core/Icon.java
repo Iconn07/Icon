@@ -2,10 +2,12 @@ package dev.icon.core;
 
 import dev.icon.config.ClientSettings;
 import dev.icon.config.ConfigManager;
+import dev.icon.hud.Hud;
 import dev.icon.hud.Toasts;
 import dev.icon.render.IconPipelines;
 import dev.icon.module.Module;
 import dev.icon.module.ModuleManager;
+import dev.icon.module.hud.FpsHud;
 import dev.icon.module.movement.Sprint;
 import dev.icon.module.render.Fullbright;
 import dev.icon.module.render.Zoom;
@@ -52,6 +54,7 @@ public final class Icon implements ClientModInitializer {
 		modules.register(new Sprint());
 		modules.register(new Fullbright());
 		modules.register(new Zoom());
+		modules.register(new FpsHud());
 		modules.applyCompat(FabricLoader.getInstance()::isModLoaded);
 
 		config = new ConfigManager(dir, modules);
@@ -67,7 +70,9 @@ public final class Icon implements ClientModInitializer {
 		});
 
 		IconPipelines.init();
+		Hud.register();
 		Toasts.register();
+		Target.register();
 
 		Keybinds.register();
 

@@ -21,4 +21,15 @@ public final class UiScale {
 		}
 		return best;
 	}
+
+	/** Naechste Stufe zu einem gewuenschten Faktor (fuer HUD-Elemente). */
+	public static int nearestStep(float wanted) {
+		int best = 0;
+		for (int i = 1; i < Fonts.STEPS.length; i++)
+			if (Math.abs(Fonts.STEPS[i] - wanted) < Math.abs(Fonts.STEPS[best] - wanted) - 0.001f) best = i;
+		return best;
+	}
+
+	/** Bildschirm-Pixel pro Design-Einheit einer Stufe. */
+	public static float stepScale(int step) { return Fonts.STEPS[step]; }
 }

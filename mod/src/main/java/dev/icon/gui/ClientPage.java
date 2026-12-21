@@ -33,10 +33,10 @@ final class ClientPage implements Page {
 		this.screen = screen;
 		ClientSettings cs = Icon.client();
 		sections.add(new Section("Darstellung", List.of(cs.accentA, cs.accentB, cs.tint, cs.glass, cs.glassOpacity, cs.size, cs.aurora),
-				new SettingsView(screen), true, false));
-		sections.add(new Section("Animation", List.of(cs.reducedMotion, cs.toasts), new SettingsView(screen), false, false));
-		sections.add(new Section("Klang", List.of(cs.sounds, cs.volume), new SettingsView(screen), false, false));
-		sections.add(new Section("Steuerung", List.of(), new SettingsView(screen), false, true));
+				new SettingsView(screen.tip), true, false));
+		sections.add(new Section("Animation", List.of(cs.reducedMotion, cs.toasts), new SettingsView(screen.tip), false, false));
+		sections.add(new Section("Klang", List.of(cs.sounds, cs.volume), new SettingsView(screen.tip), false, false));
+		sections.add(new Section("Steuerung", List.of(), new SettingsView(screen.tip), false, true));
 		for (int i = 0; i < dotSel.length; i++) dotSel[i] = new Spring(360, 20);
 	}
 

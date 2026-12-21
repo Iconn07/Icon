@@ -5,7 +5,7 @@
   "name": "Icon GameTests",
   "environment": "client",
   "entrypoints": {
-    "fabric-client-gametest": ["dev.icon.gametest.MenuGameTest"]
+    "fabric-client-gametest": ["dev.icon.gametest.MenuGameTest", "dev.icon.gametest.HudGameTest"]
   },
   "depends": { "icon": "*" }
 }

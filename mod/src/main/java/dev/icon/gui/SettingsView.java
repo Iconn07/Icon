@@ -24,7 +24,7 @@ import org.lwjgl.glfw.GLFW;
 final class SettingsView {
 	private static final float ROW_GAP = 4, ROW_H = 32, PICKER_H = 112, INLINE_MIN_W = 330, STEPPER_W = 150;
 
-	private final IconScreen screen;
+	private final Tooltip tip;
 	private final Map<Setting<?>, RowState> states = new HashMap<>();
 	private Setting<?> dragging;
 	private int dragPart; // 0 Wert/unten, 1 oben (Bereich), 2 SV-Feld, 3 Farbton, 4 Deckkraft
@@ -46,8 +46,8 @@ final class SettingsView {
 		final Spring segPos = new Spring(380, 26), segWidth = new Spring(380, 26);
 	}
 
-	SettingsView(IconScreen screen) {
-		this.screen = screen;
+	SettingsView(Tooltip tip) {
+		this.tip = tip;
 	}
 
 	void setHighlight(String query) { highlight = query.toLowerCase(Locale.ROOT); }
@@ -97,7 +97,7 @@ final class SettingsView {
 			float hv = st.hover.get();
 			boolean hit = !highlight.isEmpty() && s.name().toLowerCase(Locale.ROOT).contains(highlight);
 			if (hv > 0.01f || hit) c.rect(x - 10, cy, w + 20, rh, Theme.R_CONTROL, hit ? Theme.alpha(Theme.accentA(), 0.16f) : Theme.alpha(0x09FFFFFF, hv));
-			if (hover) screen.setTooltip(s.tooltip());
+			if (hover) tip.set(s.tooltip());
 			row(c, s, st, x, cy, w, mx, my, hv);
 			cy += rh + ROW_GAP;
 		}
@@ -111,7 +111,7 @@ final class SettingsView {
 		if (!s.isDefault()) {
 			boolean hr = mx >= right - 14 && mx < right + 4 && my >= y + 6 && my < y + 26;
 			c.text("\u21BA", right - 10, ty - 1, Fonts.BODY, hr ? Theme.TEXT : Theme.FAINT);
-			if (hr) screen.setTooltip("Auf Standard zurücksetzen");
+			if (hr) tip.set("Auf Standard zurücksetzen");
 			cr -= 22;
 		}
 		float cy = y + ROW_H / 2;

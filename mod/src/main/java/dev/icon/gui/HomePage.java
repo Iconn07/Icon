@@ -18,7 +18,7 @@ import net.minecraft.client.Minecraft;
 
 /**
  * Startseite: Begruessung, Spielerkarte mit Zeiten und FPS-Kurve, Modul-Ring mit Kategorien,
- * aktive Module zum Schalten, Konfig, Freunde und Tasten. Zahlen zaehlen beim Oeffnen hoch.
+ * aktive Module zum Schalten, Konfig, Freunde und HUD. Zahlen zaehlen beim Oeffnen hoch.
  */
 final class HomePage implements Page {
 	private static final float GAP = 12, PLAYER_H = 96, MID_H = 192, DASHES = 48;
@@ -85,7 +85,7 @@ final class HomePage implements Page {
 		friendsCard(c, x + bw + GAP, y2, bw, bh, mx, my);
 		e.end(c);
 		e.begin(c, 5);
-		keysCard(c, x + 2 * (bw + GAP), y2, bw, bh, mx, my);
+		hudCard(c, x + 2 * (bw + GAP), y2, bw, bh, mx, my);
 		e.end(c);
 	}
 
@@ -310,16 +310,11 @@ final class HomePage implements Page {
 		c.text(list.size() + (list.size() == 1 ? " Freund" : " Freunde"), x + 18, y + 72, Fonts.SMALL, Theme.MUTED);
 	}
 
-	private void keysCard(Canvas c, float x, float y, float w, float h, double mx, double my) {
-		if (linkCard(c, x, y, w, h, "Tasten", "keys", mx, my, () -> screen.go(IconScreen.Nav.CLIENT, null))) screen.setTooltip("Tasten in den Einstellungen");
-		keyRow(c, x, y + 36, w, "Menü", Keybinds.openMenu.getTranslatedKeyMessage().getString());
-		keyRow(c, x, y + 60, w, "Alles aus", Keybinds.panic.getTranslatedKeyMessage().getString());
-	}
-
-	private static void keyRow(Canvas c, float x, float y, float w, String label, String key) {
-		c.text(label, x + 18, y + 3, Fonts.BODY, Theme.MUTED);
-		float kw = c.width(key, Fonts.SMALL) + 12;
-		Controls.chip(c, x + w - 18 - kw, y, key, 0x17FFFFFF, Theme.TEXT);
+	private void hudCard(Canvas c, float x, float y, float w, float h, double mx, double my) {
+		if (linkCard(c, x, y, w, h, "HUD", "hud", mx, my, () -> screen.openHudEditor())) screen.setTooltip("Anzeigen verschieben, Größe und Aussehen ändern");
+		int on = HudEditorScreen.enabledCount(), all = dev.icon.hud.Hud.elements().size();
+		c.text("Bearbeiten", x + 18, y + 38, Fonts.TITLE, Theme.TEXT);
+		c.text(on + " von " + all + " Anzeigen an  ·  ziehen und einrasten", x + 18, y + 60, Fonts.SMALL, Theme.MUTED);
 	}
 
 	@Override public boolean mouseClicked(double mx, double my, int button) {

@@ -3,9 +3,10 @@
   "key.icon.open_menu": "Menü öffnen/schließen",
   "key.icon.panic": "Alle Module aus",
   "key.icon.next_profile": "Nächstes Profil",
+  "key.icon.hud_editor": "HUD-Editor öffnen",
   "key.icon.friend": "Freund hinzufügen/entfernen",
   "screen.icon.title": "Icon",
-  "message.icon.panic": "Icon: alle Module aus",
+  "message.icon.panic": "Icon: alle Module aus (HUD bleibt)",
   "message.icon.profile": "Icon: Profil \"%s\"",
   "message.icon.friend_added": "%s ist jetzt dein Freund",
   "message.icon.friend_removed": "%s ist kein Freund mehr"

@@ -79,9 +79,10 @@ public final class ModuleManager {
 		for (Module m : modules) if (m.isRunning()) m.onTick();
 	}
 
-	/** Taste "Alles aus". */
+	/** Taste "Alles aus". Anzeigen (HUD) bleiben an, sie geben keinen Vorteil. */
 	public void disableAll() {
 		for (Module m : modules) {
+			if (m.category() == Category.HUD) continue;
 			m.setEnabled(false);
 			m.setHeld(false);
 			m.setRunning(false);

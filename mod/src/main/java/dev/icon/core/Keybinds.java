@@ -15,7 +15,7 @@ public final class Keybinds {
 	public static final KeyMapping.Category CATEGORY =
 			KeyMapping.Category.register(Identifier.fromNamespaceAndPath(Icon.MOD_ID, "main"));
 
-	public static KeyMapping openMenu, panic, nextProfile, friend;
+	public static KeyMapping openMenu, panic, nextProfile, friend, hudEditor;
 
 	private Keybinds() {}
 
@@ -23,6 +23,7 @@ public final class Keybinds {
 		openMenu = register("open_menu", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_RIGHT_SHIFT);
 		panic = register("panic", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_END);
 		nextProfile = register("next_profile", InputConstants.Type.KEYSYM, InputConstants.UNKNOWN.getValue());
+		hudEditor = register("hud_editor", InputConstants.Type.KEYSYM, InputConstants.UNKNOWN.getValue());
 		friend = register("friend", InputConstants.Type.MOUSE, GLFW.GLFW_MOUSE_BUTTON_MIDDLE);
 	}
 
@@ -33,6 +34,9 @@ public final class Keybinds {
 	static void handle(Minecraft mc) {
 		while (openMenu.consumeClick()) {
 			if (mc.screen == null) mc.setScreen(new IconScreen());
+		}
+		while (hudEditor.consumeClick()) {
+			if (mc.screen == null) mc.setScreen(new dev.icon.gui.HudEditorScreen(null));
 		}
 		while (panic.consumeClick()) {
 			Icon.modules().disableAll();

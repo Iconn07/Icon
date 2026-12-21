@@ -114,6 +114,7 @@ public final class Canvas {
 	}
 
 	public float width(String s, Fonts f) {
+		if (font == null) font = Minecraft.getInstance().font;
 		return font.width(Component.literal(s).withStyle(f.style(step)));
 	}
 

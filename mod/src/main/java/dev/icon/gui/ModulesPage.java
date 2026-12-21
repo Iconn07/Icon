@@ -42,7 +42,7 @@ final class ModulesPage implements Page {
 		final SettingsView view;
 		float cx, cy, cw, ch, bodyH;
 
-		Card(IconScreen screen) { view = new SettingsView(screen); }
+		Card(IconScreen screen) { view = new SettingsView(screen.tip); }
 	}
 
 	ModulesPage(IconScreen screen, Category category) {
@@ -88,7 +88,7 @@ final class ModulesPage implements Page {
 		List<String> out = new ArrayList<>();
 		if (query.isEmpty()) return out;
 		for (Setting<?> s : m.settings())
-			if (s.name().toLowerCase(Locale.ROOT).contains(query) || s.tooltip().toLowerCase(Locale.ROOT).contains(query)) out.add(s.name());
+			if (s.isVisible() && (s.name().toLowerCase(Locale.ROOT).contains(query) || s.tooltip().toLowerCase(Locale.ROOT).contains(query))) out.add(s.name());
 		return out;
 	}
 
@@ -120,6 +120,7 @@ final class ModulesPage implements Page {
 		float cw = (w - GAP * (cols - 1)) / cols;
 		float sc = scroll.get();
 		float[] colY = new float[cols];
+		java.util.Arrays.fill(colY, hudBar() ? HUD_BAR_H + GAP : 0);
 		for (int i = 0; i < list.size(); i++) {
 			Module m = list.get(i);
 			Card st = card(m);
@@ -151,6 +152,7 @@ final class ModulesPage implements Page {
 
 		boolean inside = mx >= x && mx < x + w && my >= y && my < y + h;
 		c.scissor(x - 16, y - 2, w + 32, h + 4);
+		if (hudBar()) hudEditorBar(c, x, y - sc, w, mx, my, inside);
 		if (list.isEmpty())
 			c.textCenter(searching() ? "Nichts gefunden." : "Keine Module in dieser Kategorie.", x + w / 2, y + 40, Fonts.BODY, Theme.MUTED);
 		for (int i = 0; i < list.size(); i++) {
@@ -163,6 +165,25 @@ final class ModulesPage implements Page {
 			screen.enter.end(c);
 		}
 		c.endScissor();
+	}
+
+	private static final float HUD_BAR_H = 60;
+	private final Anim hudHover = new Anim(0, 150);
+
+	/** In der HUD-Kategorie steht oben der Weg in den Editor. */
+	private boolean hudBar() { return category == Category.HUD && !searching(); }
+
+	private void hudEditorBar(Canvas c, float x, float y, float w, double mx, double my, boolean inside) {
+		boolean hov = inside && Controls.in(mx, my, x, y, w, HUD_BAR_H);
+		hudHover.set(hov ? 1 : 0);
+		float hv = hudHover.get();
+		Controls.glass(c, x, y, w, HUD_BAR_H, Theme.R_CARD, hv);
+		c.gradientH(x, y, w, HUD_BAR_H, Theme.R_CARD, Theme.alpha(Theme.accentA(), 0.16f), Theme.alpha(Theme.accentB(), 0.02f));
+		Icons.draw(c, Icons.Kind.HUD, x + PAD, y + 20, 20, Theme.accentB());
+		c.text("HUD-Editor", x + PAD + 32, y + 13, Fonts.LABEL, Theme.TEXT);
+		c.text("Anzeigen auf dem Bildschirm verschieben, einrasten und vergrößern", x + PAD + 32, y + 33, Fonts.SMALL, Theme.MUTED);
+		float bw = 104;
+		Controls.button(c, x + w - PAD - bw, y + 15, bw, 30, "Öffnen", hv, true);
 	}
 
 	private float chevronX(Card st) { return st.cx + st.cw - PAD - Controls.SWITCH_W - 34; }
@@ -271,6 +292,11 @@ final class ModulesPage implements Page {
 			if (st != null && st.view.capturing()) return st.view.mouseClicked(expanded.settings(), mx, my, button);
 		}
 		if (my < y || my > y + h) return false;
+		if (hudBar() && button == 0 && Controls.in(mx, my, x, y - scroll.get(), w, HUD_BAR_H)) {
+			screen.ripple(mx, my, x, y - scroll.get(), w, HUD_BAR_H);
+			screen.openHudEditor();
+			return true;
+		}
 		for (Module m : modules()) {
 			Card st = cards.get(m);
 			if (st == null || !Controls.in(mx, my, st.cx, st.cy, st.cw, st.ch)) continue;
