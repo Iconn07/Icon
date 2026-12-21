@@ -21,6 +21,13 @@ public final class ModuleManager {
 		m.onChange(() -> changeListener.run());
 	}
 
+	/** Module, deren Aufgabe eine installierte Mod schon erledigt, starten aus und bekommen einen Hinweis. */
+	public void applyCompat(Predicate<String> isModLoaded) {
+		for (Module m : modules) {
+			if (m.coveredByModId() != null && isModLoaded.test(m.coveredByModId())) m.markCovered(m.coveredByName());
+		}
+	}
+
 	public List<Module> all() { return Collections.unmodifiableList(modules); }
 
 	public Module get(String id) { return byId.get(id); }

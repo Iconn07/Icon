@@ -28,6 +28,7 @@ public abstract class Module {
 	private boolean held;
 	private boolean running;
 	private String compatHint;
+	private String coveredByModId, coveredByName;
 	private Runnable changeListener = () -> {};
 
 	protected Module(String id, String name, String description, Category category, boolean restricted) {
@@ -36,8 +37,8 @@ public abstract class Module {
 		this.description = description;
 		this.category = category;
 		this.restricted = restricted;
-		this.bind = new KeySetting("bind", "Taste", "Taste fuer dieses Modul. Mittelklick auf die Karte belegt sie.", Bind.NONE);
-		this.bindMode = new ModeSetting<>("bind_mode", "Tastenmodus", "Umschalten: Taste schaltet an/aus. Halten: aktiv, solange gedrueckt.", BindMode.TOGGLE);
+		this.bind = new KeySetting("bind", "Taste", "Taste für dieses Modul. Mittelklick auf die Karte belegt sie.", Bind.NONE);
+		this.bindMode = new ModeSetting<>("bind_mode", "Tastenmodus", "Umschalten: Taste schaltet an/aus. Halten: aktiv, solange gedrückt.", BindMode.TOGGLE);
 		settings.add(bind);
 		settings.add(bindMode);
 	}
@@ -54,8 +55,17 @@ public abstract class Module {
 		enabled = true;
 	}
 
+	/** Diese Mod kann dasselbe; ist sie installiert, startet das Modul ausgeschaltet. */
+	protected final void coveredBy(String modId, String displayName) {
+		coveredByModId = modId;
+		coveredByName = displayName;
+	}
+
+	final String coveredByModId() { return coveredByModId; }
+	final String coveredByName() { return coveredByName; }
+
 	/** Eine andere Mod kann dasselbe: Modul ist standardmaessig aus, mit Hinweis. */
-	public final void markCovered(String otherModName) {
+	final void markCovered(String otherModName) {
 		defaultEnabled = false;
 		enabled = false;
 		compatHint = otherModName + " ist installiert und kann das schon.";

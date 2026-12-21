@@ -147,7 +147,7 @@ public final class ConfigManager {
 		try {
 			return Files.deleteIfExists(profileFile(name));
 		} catch (IOException e) {
-			LOG.error("Profil loeschen fehlgeschlagen", e);
+			LOG.error("Profil löschen fehlgeschlagen", e);
 			return false;
 		}
 	}
@@ -268,7 +268,7 @@ public final class ConfigManager {
 	}
 
 	private void problem(String file, Exception e) {
-		lastProblem = String.format(Locale.ROOT, "%s war beschaedigt. Sicherung angelegt, Standardwerte geladen.", file);
+		lastProblem = String.format(Locale.ROOT, "%s war beschädigt. Sicherung angelegt, Standardwerte geladen.", file);
 		LOG.warn("Datei {} konnte nicht gelesen werden: {}", file, e.getMessage());
 	}
 }
