@@ -24,6 +24,16 @@ public final class Theme {
 	public static int accentA() { return Icon.client() != null ? Icon.client().accentA.argb() : 0xFF8B5CF6; }
 	public static int accentB() { return Icon.client() != null ? Icon.client().accentB.argb() : 0xFFEC4899; }
 
+	/** Textfarbe auf vollem Akzent: dunkel, wenn der Akzent hell ist (z. B. Mono). */
+	public static int onAccent() {
+		float l = (lum(accentA()) + lum(accentB())) / 2;
+		return l > 0.6f ? 0xFF111114 : TEXT;
+	}
+
+	private static float lum(int c) {
+		return (((c >> 16) & 0xFF) * 0.299f + ((c >> 8) & 0xFF) * 0.587f + (c & 0xFF) * 0.114f) / 255f;
+	}
+
 	/** Grundfarbe des Glases (Farbschema). */
 	public static int tint() { return Icon.client() != null ? Icon.client().tint.argb() | 0xFF000000 : BG; }
 

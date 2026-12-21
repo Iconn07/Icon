@@ -36,7 +36,8 @@ final class Controls {
 		float kx = x + 2 + (SWITCH_W - kw - 4) * Math.max(-0.08f, Math.min(1.08f, t));
 		kx = Math.max(x + 1, Math.min(x + SWITCH_W - kw - 1, kx));
 		c.shadow(kx, y + 2.5f, kw, knob, knob / 2, 3, Theme.alpha(0x70000000, fade));
-		c.rect(kx, y + 2, kw, knob, knob / 2, Theme.alpha(Theme.TEXT, enabled ? 1 : 0.6f));
+		int knobColor = Theme.onAccent() == Theme.TEXT ? Theme.TEXT : Theme.mix(Theme.TEXT, 0xFF1A1A1F, tc);
+		c.rect(kx, y + 2, kw, knob, knob / 2, Theme.alpha(knobColor, enabled ? 1 : 0.6f));
 	}
 
 	/** Glas-Flaeche (Karten, Zeilen): leichte Fuellung, oben hellere Kante. */
@@ -72,7 +73,7 @@ final class Controls {
 		} else {
 			glass(c, x, y, w, h, Theme.R_CONTROL, hover);
 		}
-		c.textCenter(label, x + w / 2, y + (h - Fonts.LABEL.lineHeight()) / 2 + 1, Fonts.LABEL, Theme.TEXT);
+		c.textCenter(label, x + w / 2, y + (h - Fonts.LABEL.lineHeight()) / 2 + 1, Fonts.LABEL, accent ? Theme.onAccent() : Theme.TEXT);
 	}
 
 	/** Kleines Etikett (z. B. Taste). */

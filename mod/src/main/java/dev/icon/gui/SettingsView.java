@@ -159,7 +159,7 @@ final class SettingsView {
 			st.segX[i] = sx;
 			st.segW[i] = widths[i];
 			boolean sel = opts[i] == m.get();
-			c.textCenter(((ModeSetting.Named) opts[i]).displayName(), sx + widths[i] / 2, y + 8, sel ? Fonts.LABEL : Fonts.SMALL, sel ? Theme.TEXT : Theme.MUTED);
+			c.textCenter(((ModeSetting.Named) opts[i]).displayName(), sx + widths[i] / 2, y + 8, sel ? Fonts.LABEL : Fonts.SMALL, sel ? (Theme.onAccent() == Theme.TEXT ? Theme.TEXT : 0xFF111114) : Theme.MUTED);
 			sx += widths[i];
 		}
 	}
