@@ -12,7 +12,7 @@ import net.minecraft.client.resources.DefaultPlayerSkin;
 import net.minecraft.world.entity.player.PlayerSkin;
 
 /** Spielerkoepfe (Gesicht + Huelle) aus dem Skin, mit Zwischenspeicher. */
-final class Heads {
+public final class Heads {
 	private Heads() {}
 
 	private static final Map<UUID, Supplier<PlayerSkin>> SKINS = new HashMap<>();
@@ -20,13 +20,13 @@ final class Heads {
 	static String selfName() { return Minecraft.getInstance().getGameProfile().name(); }
 
 	/** Eigener Skin (auch ausserhalb einer Welt). */
-	static PlayerSkin selfSkin() {
+	public static PlayerSkin selfSkin() {
 		var profile = Minecraft.getInstance().getGameProfile();
 		return SKINS.computeIfAbsent(profile.id(), id -> Minecraft.getInstance().getSkinManager().createLookup(profile, false)).get();
 	}
 
 	/** Skin eines anderen Spielers: vom Server, wenn er online ist, sonst der Standard-Skin. */
-	static PlayerSkin skin(UUID id) {
+	public static PlayerSkin skin(UUID id) {
 		ClientPacketListener con = Minecraft.getInstance().getConnection();
 		PlayerInfo info = con != null ? con.getPlayerInfo(id) : null;
 		return info != null ? info.getSkin() : DefaultPlayerSkin.get(id);
@@ -34,7 +34,7 @@ final class Heads {
 
 	static void drawSelf(Canvas c, float x, float y, float size) { draw(c, selfSkin(), x, y, size); }
 
-	static void draw(Canvas c, PlayerSkin skin, float x, float y, float size) {
+	public static void draw(Canvas c, PlayerSkin skin, float x, float y, float size) {
 		if (c.alpha < 0.02f) return;
 		var pose = c.g.pose();
 		pose.pushMatrix();

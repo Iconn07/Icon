@@ -434,6 +434,8 @@ public final class HudEditorScreen extends Screen {
 		return null;
 	}
 
+	public void toggleListForTest() { listShown = !listShown; }
+
 	public String popupId() { return popup == null ? null : popup.id(); }
 
 	/** Fuer den Log: welche Elemente gerade an sind. */

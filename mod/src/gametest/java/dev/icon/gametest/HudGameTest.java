@@ -5,6 +5,7 @@ import com.google.gson.JsonParser;
 import dev.icon.core.Icon;
 import dev.icon.gui.HudEditorScreen;
 import dev.icon.gui.IconScreen;
+import dev.icon.hud.Hud;
 import dev.icon.hud.HudModule;
 import dev.icon.setting.HudPos;
 import java.nio.file.Files;
@@ -99,8 +100,43 @@ public final class HudGameTest implements FabricClientGameTest {
 			check(ctx.computeOnClient(mc -> module().pos.isDefault()), "R setzt zurueck");
 			ctx.runOnClient(mc -> module().size.reset());
 
-			// Skalierungen und Fenstergroessen
+			// Alle Elemente mit echten Werten: Ruestung, Items, Effekte, ein geschlagenes Ziel, gedrueckte Taste
 			ctx.setScreen(() -> null);
+			ctx.runOnClient(mc -> {
+				for (HudModule m : Hud.elements()) m.setEnabled(true);
+			});
+			var srv = world.getServer();
+			srv.runCommand("item replace entity @p armor.head with diamond_helmet");
+			srv.runCommand("item replace entity @p armor.chest with netherite_chestplate");
+			srv.runCommand("item replace entity @p armor.legs with iron_leggings[damage=180]");
+			srv.runCommand("item replace entity @p armor.feet with diamond_boots[damage=400]");
+			srv.runCommand("give @p totem_of_undying 2");
+			srv.runCommand("give @p ender_pearl 16");
+			srv.runCommand("give @p wind_charge 9");
+			srv.runCommand("effect give @p speed 120 1");
+			srv.runCommand("effect give @p strength 45");
+			srv.runCommand("execute at @p rotated as @p run summon husk ^ ^ ^3 {NoAI:1b,PersistenceRequired:1b}");
+			ctx.waitTicks(10);
+			ctx.runOnClient(mc -> {
+				for (var e : mc.level.entitiesForRendering())
+					if (e.getType() == net.minecraft.world.entity.EntityType.HUSK) mc.gameMode.attack(mc.player, e);
+			});
+			ctx.waitTicks(3);
+			ctx.getInput().holdKey(GLFW.GLFW_KEY_A);
+			ctx.waitTicks(2);
+			ctx.takeScreenshot("hud-all");
+			ctx.getInput().releaseKey(GLFW.GLFW_KEY_A);
+			check(ctx.computeOnClient(mc -> dev.icon.core.Target.current() != null), "Ziel erkannt");
+			ctx.setScreen(() -> new HudEditorScreen(null));
+			ctx.waitTicks(8);
+			ctx.takeScreenshot("hud-editor-all");
+			// Elemente-Liste
+			ctx.runOnClient(mc -> ((HudEditorScreen) mc.screen).toggleListForTest());
+			ctx.waitTicks(6);
+			ctx.takeScreenshot("hud-editor-list");
+			ctx.setScreen(() -> null);
+
+			// Skalierungen und Fenstergroessen
 			for (int scale = 1; scale <= 4; scale += 3) {
 				int sc = scale;
 				ctx.runOnClient(mc -> {

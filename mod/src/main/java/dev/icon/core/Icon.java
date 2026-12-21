@@ -7,7 +7,7 @@ import dev.icon.hud.Toasts;
 import dev.icon.render.IconPipelines;
 import dev.icon.module.Module;
 import dev.icon.module.ModuleManager;
-import dev.icon.module.hud.FpsHud;
+import dev.icon.module.hud.*;
 import dev.icon.module.movement.Sprint;
 import dev.icon.module.render.Fullbright;
 import dev.icon.module.render.Zoom;
@@ -54,7 +54,17 @@ public final class Icon implements ClientModInitializer {
 		modules.register(new Sprint());
 		modules.register(new Fullbright());
 		modules.register(new Zoom());
+		modules.register(new ArrayListHud());
 		modules.register(new FpsHud());
+		modules.register(new PingHud());
+		modules.register(new CpsHud());
+		modules.register(new CoordsHud());
+		modules.register(new KeystrokesHud());
+		modules.register(new ArmorHud());
+		modules.register(new EffectsHud());
+		modules.register(new CooldownHud());
+		modules.register(new TargetHud());
+		modules.register(new CountersHud());
 		modules.applyCompat(FabricLoader.getInstance()::isModLoaded);
 
 		config = new ConfigManager(dir, modules);

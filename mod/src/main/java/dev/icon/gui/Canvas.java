@@ -217,6 +217,15 @@ public final class Canvas {
 		g.pose().popMatrix();
 	}
 
+	/** Sprite aus dem GUI-Atlas (z. B. Effekt-Symbol) mit Kantenlaenge {@code size}. */
+	public void sprite(net.minecraft.resources.Identifier id, float x, float y, float size, int texSize) {
+		g.pose().pushMatrix();
+		g.pose().translate(snap(x), snap(y));
+		g.pose().scale(size / texSize, size / texSize);
+		g.blitSprite(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, id, 0, 0, texSize, texSize, a(0xFFFFFFFF));
+		g.pose().popMatrix();
+	}
+
 	public void scissor(float x, float y, float w, float h) {
 		g.enableScissor((int) Math.floor(x), (int) Math.floor(y), (int) Math.ceil(x + w), (int) Math.ceil(y + h));
 	}

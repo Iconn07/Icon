@@ -6,10 +6,10 @@ import dev.icon.module.Category;
  * Eigene Linien-Symbole aus SDF-Formen (Kapseln, Ringe, Rauten). Gestochen scharf in jeder Groesse.
  * Alle Symbole sind fuer ein 16 x 16 Feld entworfen.
  */
-final class Icons {
+public final class Icons {
 	private Icons() {}
 
-	enum Kind { MACE, ELYTRA, TOTEM, SPEAR, COMBAT, CRYSTAL, MOVEMENT, RENDER, COSMETIC, HUD, PROFILES, FRIENDS, MODS, SETTINGS, SEARCH, CLOSE, HOME, CHEVRON, CLOCK, STREAK, CALENDAR, POWER }
+	public enum Kind { MACE, ELYTRA, TOTEM, SPEAR, COMBAT, CRYSTAL, MOVEMENT, RENDER, COSMETIC, HUD, PROFILES, FRIENDS, MODS, SETTINGS, SEARCH, CLOSE, HOME, CHEVRON, CLOCK, STREAK, CALENDAR, POWER, HEART }
 
 	static Kind of(Category c) {
 		return switch (c) {
@@ -29,7 +29,7 @@ final class Icons {
 	private static final float S = 1.5f; // Strichstaerke
 
 	/** Zeichnet ein Symbol mit linker oberer Ecke (x, y) und Kantenlaenge {@code size}. */
-	static void draw(Canvas c, Kind k, float x, float y, float size, int color) {
+	public static void draw(Canvas c, Kind k, float x, float y, float size, int color) {
 		var pose = c.g.pose();
 		pose.pushMatrix();
 		pose.translate(x, y);
@@ -78,6 +78,11 @@ final class Icons {
 				line(c, 7, 2.5f, 7, 11.5f, color);
 				line(c, 2.5f, 7, 11.5f, 7, color);
 				c.rect(11.4f, 11.4f, 2.6f, 2.6f, 1.3f, color);
+			}
+			case HEART -> {
+				c.rect(1.6f, 2.6f, 7, 7, 3.5f, color);
+				c.rect(7.4f, 2.6f, 7, 7, 3.5f, color);
+				diamond(c, 8, 8.6f, 5.6f, color, true);
 			}
 			case HUD -> {
 				c.border(2, 3, 12, 10, 2.5f, S, color);

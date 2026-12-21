@@ -32,7 +32,7 @@ public abstract class HudModule extends Module {
 	protected HudModule(String id, String name, String description, HudPos defaultPos) {
 		super(id, name, description, Category.HUD, false);
 		size = add(new ModeSetting<>("size", "Größe", "Größe dieses Elements. Im HUD-Editor auch mit dem Mausrad.", HudSize.S100));
-		background = add(new NumberSetting("background", "Hintergrund", "Deckkraft des Hintergrunds. 0 % = nur Text.", 60, 0, 100, 5, " %"));
+		background = add(new NumberSetting("background", "Hintergrund", "Deckkraft des Hintergrunds. 0 % = nur Text.", 70, 0, 100, 5, " %"));
 		pos = add(new PosSetting("pos", defaultPos));
 	}
 
@@ -53,7 +53,7 @@ public abstract class HudModule extends Module {
 
 	/** Hintergrund-Farbe mit eingestellter Deckkraft. */
 	protected final int bg() {
-		return Theme.withAlpha(Theme.BG, 0.78f * background.floatValue() / 100f);
+		return Theme.withAlpha(Theme.BG, 0.9f * background.floatValue() / 100f);
 	}
 
 	/** Standard-Kachel: abgerundet, Hintergrund nach Einstellung, feiner Rand. */

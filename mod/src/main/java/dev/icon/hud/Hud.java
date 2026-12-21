@@ -28,16 +28,26 @@ public final class Hud {
 	public static void register() {
 		for (Module m : Icon.modules().in(Category.HUD)) if (m instanceof HudModule h) elements.add(h);
 		HudElementRegistry.attachElementBefore(VanillaHudElements.CHAT, Identifier.fromNamespaceAndPath(Icon.MOD_ID, "hud"), Hud::render);
+		// Vanilla-Effekte nur ausblenden, solange die eigene Effekt-Anzeige das will
+		HudElementRegistry.replaceElement(VanillaHudElements.STATUS_EFFECTS, vanilla -> (g, delta) -> {
+			for (HudModule m : elements) if (m instanceof dev.icon.module.hud.EffectsHud e && e.hidesVanilla()) return;
+			vanilla.render(g, delta);
+		});
 	}
 
 	public static List<HudModule> elements() { return Collections.unmodifiableList(elements); }
 
 	public static void setEditorOpen(boolean open) { editorOpen = open; }
 
-	/** Pixel pro Referenz-Pixel (1080p = 1). Kleiner als 1 wird Text unleserlich. */
+	/**
+	 * Pixel pro Referenz-Pixel. Folgt der GUI-Skalierung von Minecraft wie das normale HUD
+	 * (Skalierung 2 = 1,5), damit Icon-Anzeigen neben Herzen und Hotbar passend gross sind.
+	 */
 	public static float unit() {
-		return Math.max(Minecraft.getInstance().getWindow().getHeight() / 1080f, 1f);
+		return Math.max(0.75f, Minecraft.getInstance().getWindow().getGuiScale() * 0.75f);
 	}
+
+	public static boolean editorOpen() { return editorOpen; }
 
 	/** Skalierungsstufe fuer ein Element: die naechste Stufe, fuer die es gerasterte Schrift gibt. */
 	public static int step(HudModule m) {
