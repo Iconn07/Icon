@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "id": "icon",
+  "version": "${version}",
+  "name": "Icon",
+  "description": "Offener PvP-Trainings- und Testclient. Kampfmodule nur im Singleplayer, auf lokalen Servern oder mit Freigabe durch IconLab.",
+  "authors": ["Iconn07"],
+  "license": "All-Rights-Reserved",
+  "icon": "assets/icon/icon.png",
+  "environment": "client",
+  "entrypoints": {
+    "client": ["dev.icon.core.Icon"]
+  },
+  "mixins": ["icon.mixins.json"],
+  "depends": {
+    "fabricloader": ">=0.18.1",
+    "minecraft": "~1.21.11",
+    "java": ">=21",
+    "fabric-api": "*"
+  }
+}
